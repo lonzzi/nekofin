@@ -5,6 +5,7 @@ import {
   derivePlaybackInfoBadges,
   derivePlaybackInfoSummary,
   derivePlaybackSourceInfo,
+  playbackCacheDetails,
 } from './playbackInfo';
 
 const source = {
@@ -18,6 +19,53 @@ const source = {
 afterEach(() => i18n.changeLanguage('zh-Hans'));
 
 describe('actual playback information', () => {
+  it('distinguishes active requests, resident bytes and estimated contiguous prefetch', () => {
+    const cache = { status: 'active', connections: 6, sizeMB: 128 } as const;
+    const mb = 1024 * 1024;
+    const stats = {
+      totalBytes: 240 * mb,
+      readOffset: 110 * mb,
+      cachedBytes: 125 * mb,
+      aheadBytes: 40 * mb,
+      activeRequests: 2,
+    };
+    const badges = derivePlaybackInfoBadges({ method: 'directPlay' });
+    expect(derivePlaybackInfoSummary(badges, cache).at(-1)?.text).toBe('缓存 ×6');
+    expect(playbackCacheDetails(cache, stats, 11 / 24, 24 * 60 * 1000)).toEqual([
+      '多连接缓存：预读中',
+      '并发请求：2 / 6 路',
+      '缓存占用：125 MB / 128 MB',
+      'MPV 已缓冲至 11:00',
+      '连续预读：40 MB · 约至 15:00',
+    ]);
+    expect(playbackCacheDetails(cache, { ...stats, activeRequests: 0 }, 0, 0)).toEqual([
+      '多连接缓存：已就绪',
+      '并发请求：0 / 6 路',
+      '缓存占用：125 MB / 128 MB',
+      '连续预读：40 MB',
+    ]);
+  });
+  it('never reports stale prefetch or a compact cache badge after fallback or disabling', async () => {
+    await i18n.changeLanguage('en');
+    const stats = {
+      totalBytes: 300,
+      readOffset: 150,
+      aheadBytes: 100,
+      cachedBytes: 150,
+      activeRequests: 4,
+    };
+    for (const status of ['disabled', 'unsupported', 'fallback', 'checking'] as const) {
+      const cache = { status, connections: 16, sizeMB: 2048 };
+      expect(derivePlaybackInfoSummary([], cache)).toEqual([]);
+      const details = playbackCacheDetails(cache, stats, 0.5, 1440000);
+      expect(details).toHaveLength(1);
+      expect(details[0]).toMatch(
+        /^Multi-connection cache: (Off|Unavailable for this stream|Switched to direct playback|Checking)$/,
+      );
+    }
+    expect(playbackCacheDetails(undefined, stats, 0.5, 1440000)).toEqual([]);
+  });
+
   it.each(['zh-Hans', 'en'] as const)(
     'keeps compact bitrate and decoder values independent of %s labels',
     async (language) => {

@@ -16,6 +16,10 @@ public final class PlayerScrubberModule: Module {
         view.setBufferedValue(Float(value))
       }
 
+      Prop("prefetchedValue") { (view: PlayerScrubberView, value: Double) in
+        view.setPrefetchedValue(Float(value))
+      }
+
       Prop("minimumValue") { (view: PlayerScrubberView, value: Double) in
         view.slider.minimumValue = Float(value)
       }

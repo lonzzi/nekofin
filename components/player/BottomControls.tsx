@@ -16,12 +16,13 @@ import { usePlayer } from './PlayerContext';
 import { PlayerProgressSlider } from './PlayerProgressSlider';
 import { TransportControls } from './TransportControls';
 import { useOverlayInsets } from './useOverlayInsets';
+import { usePlaybackCacheProgress } from './usePlaybackCache';
 
 export function BottomControls() {
   const { side, safeSideGap, bottomExtra, maxContentWidth } = useOverlayInsets();
   const insets = useSafeAreaInsets();
   const {
-    playback: { bufferedProgress, currentItem, canSeek, currentTime, duration, onSeek },
+    playback: { bufferedProgress, cacheInfo, currentItem, canSeek, currentTime, duration, onSeek },
     controls: {
       seekPreviewTime,
       seekPreviewStartTime,
@@ -36,6 +37,10 @@ export function BottomControls() {
       showControls,
     },
   } = usePlayer();
+  const prefetch = usePlaybackCacheProgress(
+    showControls ? cacheInfo?.readStats : undefined,
+    bufferedProgress,
+  );
   const displayedTime = useDerivedValue(() =>
     isDragging || isGestureSeekingActive.value ? seekPreviewTime.value : currentTime.value,
   );
@@ -82,6 +87,7 @@ export function BottomControls() {
       accessibilityStep={duration > 0 ? Math.min(1, 10_000 / duration) : 0.01}
       accessibilityValue={`${formattedCurrentTime} / ${formattedDuration}`}
       bufferedProgress={bufferedProgress}
+      prefetchedProgress={prefetch.progress}
       disabled={isLocked || !canSeek}
       onSlidingComplete={handleSliderSlidingComplete}
       onSlidingCancel={() => {
@@ -111,7 +117,7 @@ export function BottomControls() {
     >
       <View pointerEvents="box-none" style={[styles.content, { maxWidth: maxContentWidth }]}>
         <View pointerEvents="box-none" style={styles.metadataRow}>
-          <PlaybackInfoBadges />
+          <PlaybackInfoBadges cacheSample={prefetch.sample} />
           <Animated.Text pointerEvents="none" style={[styles.timeText, fadeAnimatedStyle]}>
             {formattedCurrentTime} / {formattedDuration}
           </Animated.Text>

@@ -12,6 +12,7 @@ type SliderEvent = NativeSyntheticEvent<{ value: number }>;
 type NativePlayerScrubberProps = ViewProps & {
   accessibilityStep?: number;
   bufferedValue?: number;
+  prefetchedValue?: number;
   disabled?: boolean;
   maximumValue?: number;
   minimumValue?: number;
@@ -33,6 +34,7 @@ export function PlayerProgressSlider({
   accessibilityStep,
   accessibilityValue,
   bufferedProgress,
+  prefetchedProgress,
   disabled = false,
   onSlidingComplete,
   onSlidingCancel,
@@ -43,6 +45,7 @@ export function PlayerProgressSlider({
   const { t: tr } = useTranslation();
   const animatedProps = useAnimatedProps<NativePlayerScrubberProps>(() => ({
     bufferedValue: bufferedProgress?.get() ?? 0,
+    prefetchedValue: prefetchedProgress?.get() ?? 0,
     value: progress.get(),
   }));
   const nativeGesture = Gesture.Native().disallowInterruption(true);

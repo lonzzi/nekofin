@@ -1,6 +1,7 @@
 import { t as tr } from '@/lib/i18n';
 import { ticksToMilliseconds } from '@/lib/utils/duration';
 import type { MediaItem } from '@/services/media/types';
+import type { PlaybackInfo } from 'expo-mpv';
 
 type RawMediaStream = {
   Type?: string | null;
@@ -178,6 +179,27 @@ export function deriveBufferedProgress({
   const absoluteBufferedPosition = Math.max(position, reportedBufferedPosition);
 
   return Math.min(1, absoluteBufferedPosition / durationSeconds);
+}
+
+/** Older native builds do not include buffer fields in paused snapshots. */
+export function derivePausedBufferedProgress(
+  snapshot: Pick<PlaybackInfo, 'position' | 'duration' | 'isPlaying'> &
+    Partial<Pick<PlaybackInfo, 'bufferedDuration' | 'bufferedPosition'>>,
+) {
+  if (
+    snapshot.isPlaying ||
+    !Number.isFinite(snapshot.position) ||
+    !Number.isFinite(snapshot.duration) ||
+    snapshot.duration <= 0 ||
+    (snapshot.bufferedPosition == null && snapshot.bufferedDuration == null)
+  )
+    return null;
+  return deriveBufferedProgress({
+    positionSeconds: snapshot.position,
+    durationSeconds: snapshot.duration,
+    bufferedDurationSeconds: snapshot.bufferedDuration ?? 0,
+    bufferedPositionSeconds: snapshot.bufferedPosition,
+  });
 }
 
 export { deriveExternalAudio, deriveExternalSubtitles } from '@/services/media/externalTracks';

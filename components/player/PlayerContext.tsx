@@ -1,3 +1,4 @@
+import type { PlaybackCacheInfo } from '@/lib/playbackCache';
 import { DandanComment } from '@/services/dandanplay';
 import type { DanmakuCommentsData, DanmakuTrack } from '@/services/danmaku';
 import type { PlaybackQuality } from '@/services/media/playbackQuality';
@@ -93,6 +94,7 @@ export type PlayerPlaybackState = {
   onNextEpisode?: () => void;
   mediaStats?: MediaStats | null;
   bufferedProgress?: SharedValue<number>;
+  cacheInfo?: PlaybackCacheInfo;
   hdrState?: HdrStateChangeEvent | null;
   onCommentsLoaded?: (data: DanmakuCommentsData) => void;
   danmakuTracks?: DanmakuTrack[];

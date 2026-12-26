@@ -11,6 +11,7 @@ export function PlayerProgressSlider({
   accessibilityStep,
   accessibilityValue,
   bufferedProgress,
+  prefetchedProgress,
   disabled = false,
   onSlidingComplete,
   onSlidingStart,
@@ -49,10 +50,18 @@ export function PlayerProgressSlider({
     });
   const trackStyle = useAnimatedStyle(() => ({
     height: withTiming(pressed.value ? 7 : 3, { duration: 150 }),
+    backgroundColor: prefetchedProgress?.value
+      ? 'rgba(255,255,255,0.18)'
+      : 'rgba(255,255,255,0.24)',
   }));
   const fillStyle = useAnimatedStyle(() => ({ width: `${progress.value * 100}%` }));
+  const prefetchStyle = useAnimatedStyle(() => {
+    const end = prefetchedProgress?.value ?? 0;
+    return { width: `${end > 0 ? Math.max(end, bufferedProgress?.value ?? 0) * 100 : 0}%` };
+  });
   const bufferStyle = useAnimatedStyle(() => ({
     width: `${(bufferedProgress?.value ?? 0) * 100}%`,
+    backgroundColor: prefetchedProgress?.value ? 'rgba(255,255,255,0.50)' : 'rgba(255,255,255,0.4)',
   }));
   const thumbStyle = useAnimatedStyle(() => ({
     left: progress.value * width.value - 7,
@@ -87,7 +96,8 @@ export function PlayerProgressSlider({
         style={styles.container}
       >
         <Animated.View style={[styles.track, trackStyle]}>
-          <Animated.View style={[styles.buffer, bufferStyle]} />
+          <Animated.View style={[styles.layer, styles.prefetch, prefetchStyle]} />
+          <Animated.View style={[styles.layer, bufferStyle]} />
           <Animated.View style={[styles.fill, fillStyle]} />
         </Animated.View>
         <Animated.View style={[styles.thumb, thumbStyle]} />
@@ -98,9 +108,10 @@ export function PlayerProgressSlider({
 
 const styles = StyleSheet.create({
   container: { flex: 1, height: 44, justifyContent: 'center' },
-  track: { borderRadius: 8, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.24)' },
+  track: { borderRadius: 8, overflow: 'hidden' },
   fill: { position: 'absolute', height: '100%', backgroundColor: '#fff' },
-  buffer: { position: 'absolute', height: '100%', backgroundColor: 'rgba(255,255,255,0.4)' },
+  layer: { position: 'absolute', height: '100%' },
+  prefetch: { backgroundColor: 'rgba(255,255,255,0.30)' },
   thumb: {
     position: 'absolute',
     top: 15,

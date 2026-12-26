@@ -6,7 +6,9 @@ final class PlayerScrubberView: ExpoView {
   let slider = MediaScrubberSlider(frame: .zero)
   var accessibilityStep: Float = 0.01
 
+  private let prefetchedTrackLayer = CALayer()
   private let bufferedTrackLayer = CALayer()
+  private var prefetchedValue: Float = 0
   private var bufferedValue: Float = 0
   private let onValueChange = EventDispatcher()
   private let onSlidingStart = EventDispatcher()
@@ -24,9 +26,11 @@ final class PlayerScrubberView: ExpoView {
     slider.maximumValue = 1
     slider.minimumTrackTintColor = .white
     slider.maximumTrackTintColor = UIColor.white.withAlphaComponent(0.20)
+    // With the native track on top the three white opacities are 18%, 43% and 71%.
+    prefetchedTrackLayer.backgroundColor = UIColor.white.withAlphaComponent(0.30).cgColor
     bufferedTrackLayer.backgroundColor = UIColor.white.withAlphaComponent(0.42).cgColor
-    bufferedTrackLayer.masksToBounds = true
-    layer.insertSublayer(bufferedTrackLayer, at: 0)
+    layer.addSublayer(prefetchedTrackLayer)
+    layer.addSublayer(bufferedTrackLayer)
     slider.addTarget(self, action: #selector(valueChanged), for: .valueChanged)
     slider.onBeginTracking = { [weak self] in self?.beginTracking() }
     slider.onFinishTracking = { [weak self] in self?.finishTracking() }
@@ -41,7 +45,7 @@ final class PlayerScrubberView: ExpoView {
     super.layoutSubviews()
     slider.bounds = CGRect(origin: .zero, size: bounds.size)
     slider.center = CGPoint(x: bounds.midX, y: bounds.midY)
-    updateBufferedTrackFrame()
+    updateTrackFrames()
   }
 
   func setValue(_ rawValue: Float) {
@@ -52,7 +56,18 @@ final class PlayerScrubberView: ExpoView {
 
   func setBufferedValue(_ rawValue: Float) {
     bufferedValue = rawValue.isFinite ? min(1, max(0, rawValue)) : 0
-    updateBufferedTrackFrame()
+    updateTrackFrames()
+  }
+
+  func setPrefetchedValue(_ rawValue: Float) {
+    let next = rawValue.isFinite ? min(1, max(0, rawValue)) : 0
+    guard next != prefetchedValue else { return }
+    if (next > 0) != (prefetchedValue > 0) {
+      slider.maximumTrackTintColor = UIColor.white.withAlphaComponent(next > 0 ? 0.18 : 0.20)
+      bufferedTrackLayer.backgroundColor = UIColor.white.withAlphaComponent(next > 0 ? 0.50 : 0.42).cgColor
+    }
+    prefetchedValue = next
+    updateTrackFrames()
   }
 
   override func accessibilityIncrement() {
@@ -67,27 +82,26 @@ final class PlayerScrubberView: ExpoView {
     onSlidingStart(["value": Double(slider.value)])
   }
 
-  private func updateBufferedTrackFrame() {
+  private func updateTrackFrames() {
     guard slider.bounds.width > 0 else { return }
 
     let track = slider.trackRect(forBounds: slider.bounds)
     let height = max(2, track.height)
-    let width = track.width * CGFloat(bufferedValue)
-    let originX = effectiveUserInterfaceLayoutDirection == .rightToLeft
-      ? slider.frame.minX + track.maxX - width
-      : slider.frame.minX + track.minX
-    let frame = CGRect(
-      x: originX,
-      y: slider.frame.minY + track.midY - height / 2,
-      width: width,
-      height: height
-    )
+    func update(_ layer: CALayer, _ value: Float) {
+      let width = track.width * CGFloat(value)
+      let originX = effectiveUserInterfaceLayoutDirection == .rightToLeft
+        ? slider.frame.minX + track.maxX - width
+        : slider.frame.minX + track.minX
+      layer.frame = CGRect(x: originX, y: slider.frame.minY + track.midY - height / 2,
+                           width: width, height: height)
+      layer.cornerRadius = height / 2
+      layer.isHidden = value <= 0
+    }
 
     CATransaction.begin()
     CATransaction.setDisableActions(true)
-    bufferedTrackLayer.frame = frame
-    bufferedTrackLayer.cornerRadius = height / 2
-    bufferedTrackLayer.isHidden = bufferedValue <= 0
+    update(prefetchedTrackLayer, prefetchedValue > 0 ? max(bufferedValue, prefetchedValue) : 0)
+    update(bufferedTrackLayer, bufferedValue)
     CATransaction.commit()
   }
 
