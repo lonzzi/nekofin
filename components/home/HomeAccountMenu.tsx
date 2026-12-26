@@ -126,7 +126,7 @@ export function HomeAccountMenu({ server: account }: { server?: MediaServerInfo 
               })
             }
           >
-            {tr('home.featuredLibraries')}
+            {tr('home.carousel')}
           </AccountMenuAction>
           {server ? (
             <AccountMenu title={tr('server.switchAccount')}>

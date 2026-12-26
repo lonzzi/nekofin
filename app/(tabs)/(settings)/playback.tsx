@@ -3,15 +3,24 @@ import {
   NativeSettingsForm,
   NativeSettingsPicker,
   NativeSettingsSection,
+  NativeSettingsSlider,
   NativeSettingsSwitch,
 } from '@/components/ui/NativeSettings';
 import { SettingsSubtitle, SettingsTitle } from '@/components/ui/SettingsVisual';
 import { usePictureInPicture } from '@/hooks/usePictureInPicture';
+import { usePlaybackCacheSettings } from '@/hooks/usePlaybackCacheSettings';
 import { usePlayerGestureSettings } from '@/hooks/usePlayerGestureSettings';
 import { usePlayerSeekSettings } from '@/hooks/usePlayerSeekSettings';
 import { useTranslation } from '@/lib/i18n';
+import {
+  CACHE_SIZES_MB,
+  cacheSizeLabel,
+  MAX_CACHE_CONNECTIONS,
+  MIN_CACHE_CONNECTIONS,
+} from '@/lib/playbackCache';
 import { PLAYER_SEEK_SECONDS } from '@/lib/playerSeekSettings';
 import { storage } from '@/lib/storage';
+import { hasPlaybackCache } from '@/modules/playback-cache';
 import { useState } from 'react';
 import { Platform } from 'react-native';
 import { useMMKVBoolean } from 'react-native-mmkv';
@@ -40,6 +49,7 @@ const codecOptions = [
 export default function PlaybackSettings() {
   const { t: tr } = useTranslation();
   const pictureInPicture = usePictureInPicture();
+  const cache = usePlaybackCacheSettings();
   const { backwardSeconds, forwardSeconds, setBackwardSeconds, setForwardSeconds } =
     usePlayerSeekSettings();
   const {
@@ -140,6 +150,37 @@ export default function PlaybackSettings() {
             }}
           />
         </NativeSettingsSection>
+        {hasPlaybackCache ? (
+          <NativeSettingsSection
+            title={tr('player.playbackCache')}
+            footer={tr('player.cacheDescription')}
+          >
+            <NativeSettingsSwitch
+              title={<SettingsTitle>{tr('player.multiConnectionCache')}</SettingsTitle>}
+              value={cache.enabled}
+              onValueChange={cache.setEnabled}
+            />
+            <NativeSettingsSlider
+              disabled={!cache.enabled}
+              title={<SettingsTitle>{tr('player.cacheConnections')}</SettingsTitle>}
+              min={MIN_CACHE_CONNECTIONS}
+              max={MAX_CACHE_CONNECTIONS}
+              step={1}
+              value={cache.connections}
+              onValueChange={(value) => cache.setConnections(Math.round(value))}
+            />
+            <NativeSettingsPicker
+              disabled={!cache.enabled}
+              title={<SettingsTitle>{tr('player.cacheSize')}</SettingsTitle>}
+              value={String(cache.sizeMB)}
+              options={CACHE_SIZES_MB.map((size) => ({
+                title: cacheSizeLabel(size),
+                value: String(size),
+              }))}
+              onValueChange={(value) => cache.setSizeMB(Number(value))}
+            />
+          </NativeSettingsSection>
+        ) : null}
         <NativeSettingsSection title={tr('player.seekIntervals')}>
           <NativeSettingsPicker
             title={<SettingsTitle>{tr('player.seekBackwardInterval')}</SettingsTitle>}

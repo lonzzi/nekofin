@@ -1,4 +1,11 @@
 import { t as tr } from '@/lib/i18n';
+import {
+  cacheSizeLabel,
+  estimatePrefetchedProgress,
+  type PlaybackCacheInfo,
+  type PlaybackCacheStats,
+} from '@/lib/playbackCache';
+import { formatTimeWorklet } from '@/lib/utils/duration';
 import type { MediaInfo } from 'expo-mpv';
 
 export type PlaybackMethod =
@@ -228,9 +235,60 @@ export function derivePlaybackInfoBadges(
   return badges;
 }
 
+function formatCacheBytes(bytes: number) {
+  if (bytes > 0 && bytes < 1024 * 1024) return `${Math.ceil(bytes / 1024)} KB`;
+  const mb = bytes / (1024 * 1024);
+  return mb >= 1024 ? `${Number((mb / 1024).toFixed(2))} GB` : `${Number(mb.toFixed(1))} MB`;
+}
+
+export function playbackCacheDetails(
+  cache: PlaybackCacheInfo | undefined,
+  stats: PlaybackCacheStats | null,
+  buffered: number,
+  durationMs: number,
+): string[] {
+  if (!cache) return [];
+  const state = {
+    disabled: tr('settings.disabled'),
+    checking: tr('player.cacheChecking'),
+    unsupported: tr('player.cacheUnsupported'),
+    fallback: tr('player.cacheFallback'),
+    active: !stats
+      ? tr('settings.enabled')
+      : stats.activeRequests > 0
+        ? tr('player.cacheFetching')
+        : tr('player.cacheReady'),
+  }[cache.status];
+  const lines = [tr('player.cacheStatus', { state })];
+  if (cache.status !== 'active') return lines;
+  const limit = cacheSizeLabel(cache.sizeMB);
+  if (!stats) {
+    lines.push(tr('player.cacheLimits', { connections: cache.connections, limit }));
+    return lines;
+  }
+  lines.push(
+    tr('player.cacheRequests', { active: stats.activeRequests, limit: cache.connections }),
+    tr('player.cacheOccupancy', { used: formatCacheBytes(stats.cachedBytes), limit }),
+  );
+  const timeKnown = positive(durationMs) && positive(buffered) && buffered <= 1;
+  if (timeKnown)
+    lines.push(tr('player.mpvBufferedUntil', { time: formatTimeWorklet(buffered * durationMs) }));
+  const end = estimatePrefetchedProgress(buffered, stats);
+  const size = formatCacheBytes(stats.aheadBytes);
+  lines.push(
+    timeKnown && end > buffered
+      ? tr('player.cachePrefetchedUntil', { size, time: formatTimeWorklet(end * durationMs) })
+      : tr('player.cachePrefetched', { size }),
+  );
+  return lines;
+}
+
 /** Keep the overlay quiet; the complete values remain available in playback details. */
-export function derivePlaybackInfoSummary(badges: PlaybackInfoBadge[]): PlaybackInfoBadge[] {
-  return ['method', 'format', 'resolution', 'decoder', 'bitrate'].flatMap((key) => {
+export function derivePlaybackInfoSummary(
+  badges: PlaybackInfoBadge[],
+  cache?: PlaybackCacheInfo,
+): PlaybackInfoBadge[] {
+  const summary = ['method', 'format', 'resolution', 'decoder', 'bitrate'].flatMap((key) => {
     const badge = badges.find((entry) => entry.key === key);
     if (!badge?.compactText) return [];
     return [
@@ -244,4 +302,15 @@ export function derivePlaybackInfoSummary(badges: PlaybackInfoBadge[]): Playback
       },
     ];
   });
+  if (cache?.status === 'active') {
+    summary.push({
+      key: 'cache',
+      text: tr('player.cacheCompact', { connections: cache.connections }),
+      accessibilityLabel: tr('player.cacheLimits', {
+        connections: cache.connections,
+        limit: cacheSizeLabel(cache.sizeMB),
+      }),
+    });
+  }
+  return summary;
 }

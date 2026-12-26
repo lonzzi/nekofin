@@ -8,6 +8,7 @@ import {
   deriveExternalAudio,
   deriveExternalSubtitles,
   deriveMpvTracks,
+  derivePausedBufferedProgress,
   deriveStartPositionSeconds,
   deriveTracks,
   formatPlayerTitle,
@@ -236,6 +237,23 @@ describe('player derived state', () => {
     expect(deriveDurationMs(item, 150, 1_500_000_000)).toBe(150000);
     expect(deriveDurationMs(undefined, 150)).toBe(150000);
     expect(deriveDurationMs(item, 150, Number.NaN)).toBe(140000);
+  });
+
+  it('refreshes a paused buffer without resetting it from an unavailable or resumed snapshot', () => {
+    const paused = { position: 88, duration: 720, isPlaying: false };
+    expect(derivePausedBufferedProgress(paused)).toBeNull();
+    expect(derivePausedBufferedProgress({ ...paused, bufferedPosition: 398 })).toBeCloseTo(
+      398 / 720,
+    );
+    expect(derivePausedBufferedProgress({ ...paused, bufferedDuration: 310 })).toBeCloseTo(
+      398 / 720,
+    );
+    expect(
+      derivePausedBufferedProgress({ ...paused, isPlaying: true, bufferedPosition: 399 }),
+    ).toBeNull();
+    expect(
+      derivePausedBufferedProgress({ ...paused, duration: 0, bufferedPosition: 399 }),
+    ).toBeNull();
   });
 
   it('derives absolute buffered progress with an Android-compatible fallback', () => {

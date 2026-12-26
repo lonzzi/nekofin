@@ -76,6 +76,7 @@ import {
   deriveExternalAudio,
   deriveExternalSubtitles,
   deriveMpvTracks,
+  derivePausedBufferedProgress,
   deriveStartPositionSeconds,
   deriveTracks,
   formatPlayerTitle,
@@ -102,6 +103,7 @@ import {
   selectPlayerSubtitleTrack,
 } from './playerTrackLoading';
 import { createSubtitleFontController } from './subtitleFontSettings';
+import { usePlaybackCache } from './usePlaybackCache';
 import { usePlaybackDiagnostics } from './usePlaybackDiagnostics';
 import { usePlayerQueries } from './usePlayerQueries';
 
@@ -619,9 +621,26 @@ export const VideoPlayer = ({
     const target = player.current;
     if (!target || !isPlayerReadyRef.current || !isPlaybackContextActive(playbackContext, target))
       return null;
-    const info = await target.getMediaInfo();
-    return isPlaybackContextActive(playbackContext, target) ? info : null;
-  }, [playbackContext, isPlaybackContextActive]);
+    // MPV stops its progress timer on pause, but continues to fill its demuxer.
+    // Reuse the visible controls' poll without reporting playback or advancing the clock.
+    const seek = playbackSeekGateRef.current;
+    const [info, snapshot] = await Promise.all([
+      target.getMediaInfo(),
+      playbackStateRef.current === 'paused' && !seek.pendingSeek
+        ? target.getPlaybackInfo().catch(() => null)
+        : null,
+    ]);
+    if (!isPlaybackContextActive(playbackContext, target)) return null;
+    if (
+      snapshot &&
+      playbackStateRef.current === 'paused' &&
+      seek.generation === playbackSeekGateRef.current.generation
+    ) {
+      const end = derivePausedBufferedProgress(snapshot);
+      if (end !== null) bufferedProgress.set(end);
+    }
+    return info;
+  }, [playbackContext, isPlaybackContextActive, bufferedProgress]);
   const { record: recordPlaybackDiagnostic, recordProgress: recordPlaybackProgress } =
     usePlaybackDiagnostics({
       context: playbackContext,
@@ -729,7 +748,7 @@ export const VideoPlayer = ({
 
   useEffect(() => {
     bufferedProgress.set(0);
-  }, [bufferedProgress, itemId]);
+  }, [bufferedProgress, playbackContext]);
 
   useEffect(() => {
     isPlayerReadyRef.current = false;
@@ -1032,6 +1051,17 @@ export const VideoPlayer = ({
     setLoadFailure(null);
     setPlaybackAttempt((attempt) => attempt + 1);
   }, [recordPlaybackDiagnostic]);
+
+  const cachedSource = usePlaybackCache({
+    context: playbackContext,
+    source: streamInfo?.mediaSource,
+    itemType: itemDetail?.type,
+    selectionKey: loadSelectionKey,
+    monitor: appActive && isLoaded && !isNativeSeeking && !loadFailure,
+    retry: () => {
+      if (isPlaybackContextActive(playbackContext)) retryPlayback();
+    },
+  });
 
   useEffect(() => {
     if (!loadFailure) return;
@@ -1372,6 +1402,7 @@ export const VideoPlayer = ({
 
       clearPlaybackSeekWatchdog();
       setIsNativeSeeking(true);
+      bufferedProgress.set(0);
       currentTime.set(pendingSeek.targetTimeMs);
       danmakuLayer.current?.seek(pendingSeek.targetTimeMs);
 
@@ -1422,6 +1453,7 @@ export const VideoPlayer = ({
     },
     [
       applyPlaybackSeekCompletion,
+      bufferedProgress,
       clearPlaybackSeekWatchdog,
       currentTime,
       isPlaybackContextActive,
@@ -1710,6 +1742,7 @@ export const VideoPlayer = ({
     onQualityChange: handleQualityChange,
     playbackSourceInfo,
     readPlaybackMediaInfo,
+    cacheInfo: cachedSource.cacheInfo,
     aspectRatio,
     onAspectRatioChange: handleAspectRatioChange,
     hasPreviousEpisode,
@@ -1734,7 +1767,8 @@ export const VideoPlayer = ({
   return (
     <PlayerProvider playback={playback} lifecycle={lifecycle}>
       <View style={styles.container}>
-        {playbackSourceUrl &&
+        {cachedSource.url &&
+        playbackSourceUrl &&
         sourceStart?.context === playbackContext &&
         initialTime >= 0 &&
         !loadFailure ? (
@@ -1742,7 +1776,7 @@ export const VideoPlayer = ({
             key={`${itemId}:${playbackSourceUrl}:${playbackAttempt}:${decodingMode}`}
             ref={player}
             style={styles.video}
-            source={playbackSourceUrl}
+            source={cachedSource.url}
             startPosition={deriveStartPositionSeconds(sourceStart.positionMs, duration)}
             paused={sourceStart.paused}
             speed={rate}
@@ -1792,6 +1826,14 @@ export const VideoPlayer = ({
               });
               playbackSeekGateRef.current = decision.state;
               if (decision.accepted) {
+                bufferedProgress.set(
+                  deriveBufferedProgress({
+                    positionSeconds: nativeEvent.position,
+                    durationSeconds: nativeEvent.duration,
+                    bufferedDurationSeconds: nativeEvent.bufferedDuration,
+                    bufferedPositionSeconds: nativeEvent.bufferedPosition,
+                  }),
+                );
                 if (decision.completion) {
                   applyPlaybackSeekCompletion(decision.completion);
                 } else {
@@ -1833,14 +1875,6 @@ export const VideoPlayer = ({
                   }
                 }
               }
-              bufferedProgress.set(
-                deriveBufferedProgress({
-                  positionSeconds: nativeEvent.position,
-                  durationSeconds: nativeEvent.duration,
-                  bufferedDurationSeconds: nativeEvent.bufferedDuration,
-                  bufferedPositionSeconds: nativeEvent.bufferedPosition,
-                }),
-              );
               // Surface buffering stats (throttled) only while stalled for cache.
               if (nativeEvent.bufferingPercent < 100) {
                 isBufferingRef.current = true;
@@ -1913,6 +1947,10 @@ export const VideoPlayer = ({
               // mpv reports async sub-add/audio-add failures through the same event
               // as video failures. The loader handles missing tracks separately.
               if (isExternalTrackCommandError(nativeEvent.error)) return;
+              if (cachedSource.fallback) {
+                cachedSource.fallback();
+                return;
+              }
               if (loadRecovery.claimAutomaticRetry(nativeEvent.error, loadSelectionKey)) {
                 retryPlayback();
                 return;

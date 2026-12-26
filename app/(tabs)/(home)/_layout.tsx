@@ -32,7 +32,7 @@ export default function HomeLayout() {
         }}
       />
       {GroupedStackRoutes()}
-      <Stack.Screen name="carousel-libraries" options={{ title: tr('home.featuredLibraries') }} />
+      <Stack.Screen name="carousel-libraries" options={{ title: tr('home.carousel') }} />
       <Stack.Screen name="folder/[id]" options={{ title: tr('common.viewAll') }} />
       <Stack.Screen name="view-all/[type]" options={{ title: tr('common.viewAll') }} />
     </Stack>

@@ -11,7 +11,7 @@ import {
   SettingsTitle,
 } from '@/components/ui/SettingsVisual';
 import { useHiddenUserViews } from '@/hooks/useHiddenUserViews';
-import { useHomeCarouselLibraries } from '@/hooks/useHomeCarouselLibraries';
+import { useHomeCarouselEnabled, useHomeCarouselLibraries } from '@/hooks/useHomeCarouselLibraries';
 import { useMediaServerSources } from '@/hooks/useMediaServerSources';
 import { useMediaServers } from '@/lib/contexts/MediaServerContext';
 import { useTranslation } from '@/lib/i18n';
@@ -31,10 +31,11 @@ function CarouselLibrariesScreen() {
   const { serverId } = useLocalSearchParams<{ serverId?: string }>();
   const { servers: allServers, activeServers } = useMediaServers();
   const router = useRouter();
-  const servers = useMemo(
-    () => (serverId ? allServers.filter((server) => server.id === serverId) : activeServers),
-    [serverId, allServers, activeServers],
-  );
+  const { enabled, setEnabled } = useHomeCarouselEnabled();
+  const servers = useMemo(() => {
+    if (!enabled) return [];
+    return serverId ? allServers.filter((server) => server.id === serverId) : activeServers;
+  }, [enabled, serverId, allServers, activeServers]);
   const sources = useMediaServerSources(servers);
   const serverIds = servers.map((server) => server.id);
   const hidden = useHiddenUserViews(serverIds);
@@ -48,9 +49,16 @@ function CarouselLibrariesScreen() {
 
   return (
     <>
-      <OuterScreenOptions title={tr('home.featuredLibraries')} grouped />
+      <OuterScreenOptions title={tr('home.carousel')} grouped />
       <NativeSettingsForm testID="home-carousel-libraries-form">
-        {sources.length === 0 ? (
+        <NativeSettingsSection footer={tr('home.carouselDescription')}>
+          <NativeSettingsSwitch
+            title={<SettingsTitle>{tr('home.showCarousel')}</SettingsTitle>}
+            value={enabled}
+            onValueChange={setEnabled}
+          />
+        </NativeSettingsSection>
+        {enabled && sources.length === 0 ? (
           <NativeSettingsSection>
             <NativeSettingsItem
               title={<SettingsTitle>{tr('server.noMediaAccounts')}</SettingsTitle>}

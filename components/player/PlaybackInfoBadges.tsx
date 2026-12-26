@@ -1,17 +1,26 @@
 import { useTranslation } from '@/lib/i18n';
+import type { PlaybackCacheStats } from '@/lib/playbackCache';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { MediaInfo } from 'expo-mpv';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type RefObject } from 'react';
 import { Alert, AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { derivePlaybackInfoBadges, derivePlaybackInfoSummary } from './playbackInfo';
+import {
+  derivePlaybackInfoBadges,
+  derivePlaybackInfoSummary,
+  playbackCacheDetails,
+} from './playbackInfo';
 import { usePlayer } from './PlayerContext';
 import { PlayerGlassSurface } from './PlayerGlassSurface';
 
-export function PlaybackInfoBadges() {
+export function PlaybackInfoBadges({
+  cacheSample,
+}: {
+  cacheSample: RefObject<PlaybackCacheStats | null>;
+}) {
   const { t: tr } = useTranslation();
   const {
-    playback: { playbackSourceInfo, readPlaybackMediaInfo },
+    playback: { playbackSourceInfo, readPlaybackMediaInfo, cacheInfo, bufferedProgress, duration },
     controls: { showControls, fadeAnim, clearControlsTimeout, hideControlsWithDelay },
   } = usePlayer();
   const [foreground, setForeground] = useState(AppState.currentState === 'active');
@@ -53,12 +62,23 @@ export function PlaybackInfoBadges() {
   if (!playbackSourceInfo) return null;
   const info = sample?.reader === readPlaybackMediaInfo ? sample?.info : null;
   const badges = derivePlaybackInfoBadges(playbackSourceInfo, info);
-  const summary = derivePlaybackInfoSummary(badges);
+  const summary = derivePlaybackInfoSummary(badges, cacheInfo);
   const showDetails = () => {
     clearControlsTimeout();
+    const details = badges.map((badge) => badge.accessibilityLabel);
+    details.splice(
+      1,
+      0,
+      ...playbackCacheDetails(
+        cacheInfo,
+        cacheSample.current,
+        bufferedProgress?.get() ?? 0,
+        duration,
+      ),
+    );
     Alert.alert(
       tr('player.playbackInformation'),
-      badges.map((badge) => badge.accessibilityLabel).join('\n'),
+      details.join('\n'),
       [{ text: tr('common.done'), onPress: hideControlsWithDelay }],
       { cancelable: true, onDismiss: hideControlsWithDelay },
     );

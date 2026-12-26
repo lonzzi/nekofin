@@ -1,6 +1,6 @@
 import type { GetMediaItemSource, MediaItemSource } from '@/components/media/mediaSource';
 import { useHiddenUserViews } from '@/hooks/useHiddenUserViews';
-import { useHomeCarouselLibraries } from '@/hooks/useHomeCarouselLibraries';
+import { useHomeCarouselEnabled, useHomeCarouselLibraries } from '@/hooks/useHomeCarouselLibraries';
 import { useRefetchOnScreenFocus } from '@/hooks/useRefetchOnScreenFocus';
 import { useTranslation } from '@/lib/i18n';
 import {
@@ -45,6 +45,7 @@ export function useAggregateHome(servers: MediaServerInfo[]) {
   const { t: tr } = useTranslation();
   const sources = useMediaServerSources(servers);
   const hidden = useHiddenUserViews(servers.map((server) => server.id));
+  const { enabled: carouselEnabled } = useHomeCarouselEnabled();
   const carouselLibraries = useHomeCarouselLibraries(servers.map((server) => server.id));
   const queryClient = useQueryClient();
 
@@ -111,7 +112,7 @@ export function useAggregateHome(servers: MediaServerInfo[]) {
     ],
     [libraryResults, sources, queries.content],
   );
-  const randomRequests = sources.map((source) => ({
+  const randomRequests = (carouselEnabled ? sources : []).map((source) => ({
     ...source,
     type: 'random' as const,
     options: {
@@ -133,10 +134,10 @@ export function useAggregateHome(servers: MediaServerInfo[]) {
   });
   const randomResults = useMemo(
     () =>
-      sources.map((source, index) => ({
-        ...source,
+      randomQueries.content.map((query, index) => ({
+        ...sources[index],
         type: 'random' as const,
-        query: randomQueries.content[index],
+        query,
       })),
     [sources, randomQueries.content],
   );
@@ -284,7 +285,7 @@ export function useAggregateHome(servers: MediaServerInfo[]) {
     latestGroups,
     getItemSource,
     refetch,
-    carouselItems,
+    carouselItems: carouselEnabled ? carouselItems : null,
     isCarouselLoading:
       randomResults.length > 0 &&
       randomResults.every(
