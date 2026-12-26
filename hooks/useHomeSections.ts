@@ -1,5 +1,5 @@
 import { useHiddenUserViews } from '@/hooks/useHiddenUserViews';
-import { useHomeCarouselLibraries } from '@/hooks/useHomeCarouselLibraries';
+import { useHomeCarouselEnabled, useHomeCarouselLibraries } from '@/hooks/useHomeCarouselLibraries';
 import { useMediaAdapter } from '@/hooks/useMediaAdapter';
 import { useQueryWithFocus } from '@/hooks/useQueryWithFocus';
 import { useTranslation } from '@/lib/i18n';
@@ -34,6 +34,7 @@ export function useHomeSections(currentServer: MediaServerInfo | null) {
   const queryClient = useQueryClient();
 
   const hidden = useHiddenUserViews(currentServerId ? [currentServerId] : []);
+  const { enabled: carouselEnabled } = useHomeCarouselEnabled();
   const carouselLibraries = useHomeCarouselLibraries(currentServerId ? [currentServerId] : []);
   const hiddenUserViewIds = useMemo(
     () => (currentServerId ? (hidden[currentServerId] ?? []) : []),
@@ -94,11 +95,13 @@ export function useHomeSections(currentServer: MediaServerInfo | null) {
     ...homeRandomQueryOptions({
       adapter: mediaAdapter,
       currentServer,
-      libraryIds: homeCarouselLibraryIds(
-        allUserViewQuery.data,
-        hiddenUserViewIds,
-        currentServerId ? carouselLibraries[currentServerId] : null,
-      ),
+      libraryIds: carouselEnabled
+        ? homeCarouselLibraryIds(
+            allUserViewQuery.data,
+            hiddenUserViewIds,
+            currentServerId ? carouselLibraries[currentServerId] : null,
+          )
+        : [],
     }),
     refetchOnScreenFocus: false,
   });
@@ -165,7 +168,8 @@ export function useHomeSections(currentServer: MediaServerInfo | null) {
     nextUp: nextUpSection,
     userView: userViewSection,
     latest: latestSections,
-    randomItemsQuery,
-    isCarouselLoading: allUserViewQuery.isLoading || randomItemsQuery.isLoading,
+    carouselItems: carouselEnabled ? (randomItemsQuery.data ?? []) : null,
+    isCarouselLoading:
+      carouselEnabled && (allUserViewQuery.isLoading || randomItemsQuery.isLoading),
   };
 }

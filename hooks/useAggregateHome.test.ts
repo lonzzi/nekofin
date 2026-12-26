@@ -24,6 +24,7 @@ const state = vi.hoisted(() => ({
   client: null as unknown as QueryClient,
   adapter: null as unknown as MediaAdapter,
   hidden: {} as Record<string, string[]>,
+  carouselEnabled: true,
   carousel: {} as Record<string, string[] | null>,
   focus: null as unknown as {
     isStale: boolean;
@@ -82,6 +83,7 @@ vi.mock('@/lib/i18n', () => ({
 }));
 vi.mock('@/hooks/useHiddenUserViews', () => ({ useHiddenUserViews: () => state.hidden }));
 vi.mock('@/hooks/useHomeCarouselLibraries', () => ({
+  useHomeCarouselEnabled: () => ({ enabled: state.carouselEnabled }),
   useHomeCarouselLibraries: () => state.carousel,
 }));
 vi.mock('@/hooks/useRefetchOnScreenFocus', () => ({
@@ -137,6 +139,7 @@ beforeEach(() => {
   state.memos = [];
   state.observers = [];
   state.hidden = {};
+  state.carouselEnabled = true;
   state.carousel = {};
   state.client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: 60_000, gcTime: Infinity } },
@@ -217,6 +220,23 @@ it('updates library visibility without retaining hidden latest rows', () => {
       .find((section) => section.type === 'userview')!
       .items.map((entry) => hidden.getItemSource(entry)?.server.id),
   ).toEqual(['two']);
+});
+
+it('hides cached slides and skips carousel refreshes without changing library selections', async () => {
+  state.carousel = { one: ['library-one'], two: [] };
+  const initial = useHome();
+  expect(initial.carouselItems?.map((entry) => entry.id)).toEqual(['random-one']);
+  state.carouselEnabled = false;
+  const hidden = useHome();
+  expect(hidden.carouselItems).toBeNull();
+  expect(hidden.isCarouselLoading).toBe(false);
+  expect(hidden.sections).toBe(initial.sections);
+  expect(useHome([servers[0]]).carouselItems).toBeNull();
+  await useHome().refetch();
+  expect(state.adapter.getRandomItems).not.toHaveBeenCalled();
+  expect(state.adapter.getResumeItems).toHaveBeenCalledTimes(2);
+  state.carouselEnabled = true;
+  expect(useHome().carouselItems).toEqual(initial.carouselItems);
 });
 
 it('refetches stale focus rows without reshuffling the carousel, and refreshes all rows on demand', async () => {

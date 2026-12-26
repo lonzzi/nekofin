@@ -20,11 +20,7 @@ export default function HomeScreen() {
   const router = useTracedRouter('server-library');
   const goToDestination = useAppNavigation();
 
-  const { sections, randomItemsQuery, isCarouselLoading } = useHomeSections(currentServer);
-
-  const carouselItems = useMemo(() => {
-    return randomItemsQuery.data ?? [];
-  }, [randomItemsQuery.data]);
+  const { sections, carouselItems, isCarouselLoading } = useHomeSections(currentServer);
 
   // Stabilize onViewAll callbacks
   const handleViewAllResume = useCallback(

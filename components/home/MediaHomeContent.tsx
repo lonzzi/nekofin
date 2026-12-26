@@ -2,38 +2,40 @@ import { useCarouselHeaderLayers } from '@/components/home/CarouselHeader';
 import { HomeAtmosphereScrollView } from '@/components/home/HomeAtmosphereScrollView';
 import type { GetMediaItemSource } from '@/components/media/mediaSource';
 import { Section } from '@/components/media/Section';
+import { nativeStatusBarOptions } from '@/components/navigation/nativeStackConfig';
+import PageScrollView from '@/components/PageScrollView';
 import { SafeAreaRefreshControl } from '@/components/ui/SafeAreaRefreshControl';
 import { UserViewSection } from '@/components/user-view/UserViewSection';
 import { useContentDimensions, useLargeContentLayout } from '@/hooks/useContentDimensions';
 import type { HomeSectionWithStatus } from '@/hooks/useHomeSections';
 import { useAppTheme, useMediaHeroHeight } from '@/lib/theme';
 import type { MediaItem } from '@/services/media/types';
-import { useIsFocused } from 'expo-router/react-navigation';
-import { useCallback, useState } from 'react';
-import { Platform, View, type LayoutChangeEvent } from 'react-native';
+import { Stack } from 'expo-router';
+import { useHeaderHeight, useIsFocused } from 'expo-router/react-navigation';
+import { useCallback, useState, type PropsWithChildren } from 'react';
+import { Platform, View, type LayoutChangeEvent, type ScrollViewProps } from 'react-native';
 
 export type MediaHomeSection = HomeSectionWithStatus & { onViewAll?: () => void };
 
-/** Shared presentation for the account home and the all-account home. */
-export function MediaHomeContent({
-  carouselItems,
-  isCarouselLoading,
-  sections,
-  getItemSource,
-  showServerSource = true,
-  refreshing = false,
-  onRefresh,
-  notice,
-}: {
-  carouselItems: MediaItem[];
+type HomeCarouselProps = {
   isCarouselLoading: boolean;
-  sections: MediaHomeSection[];
   getItemSource?: GetMediaItemSource;
   showServerSource?: boolean;
-  refreshing?: boolean;
-  onRefresh?: () => void;
-  notice?: React.ReactNode;
-}) {
+};
+
+function CarouselScrollView({
+  carouselItems,
+  isCarouselLoading,
+  getItemSource,
+  showServerSource,
+  refreshControl,
+  children,
+}: PropsWithChildren<
+  HomeCarouselProps & {
+    carouselItems: MediaItem[];
+    refreshControl: ScrollViewProps['refreshControl'];
+  }
+>) {
   const theme = useAppTheme();
   const phoneCarouselHeight = useMediaHeroHeight();
   const window = useContentDimensions();
@@ -71,50 +73,100 @@ export function MediaHomeContent({
       imageInfo={backgroundImageInfo}
       atmosphereImageLayers={backgroundLayers}
       isDark={theme.isDark}
-      refreshControl={
-        onRefresh ? (
-          <SafeAreaRefreshControl
-            underStatusBar
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            tintColor={theme.colors.tint}
-          />
-        ) : undefined
-      }
+      refreshControl={refreshControl}
     >
-      <View
-        removeClippedSubviews={Platform.OS === 'android'}
-        style={{ position: 'relative', gap: theme.spacing.lg, marginTop: theme.spacing.md }}
-      >
-        {notice}
-        {sections.map((section) => {
-          if (section.type === 'userview') {
-            return (
-              <UserViewSection
-                key={section.key}
-                title={section.title}
-                userView={section.items}
-                isLoading={section.isLoading}
-                getItemSource={getItemSource}
-                showServerSource={showServerSource}
-              />
-            );
-          }
-          if (!section.isLoading && section.items.length === 0) return null;
+      {children}
+    </HomeAtmosphereScrollView>
+  );
+}
+
+/** A null carousel disables the artwork, including its gestures, prefetch and timer. */
+export function MediaHomeContent({
+  carouselItems,
+  isCarouselLoading,
+  sections,
+  getItemSource,
+  showServerSource = true,
+  refreshing = false,
+  onRefresh,
+  notice,
+}: HomeCarouselProps & {
+  carouselItems: MediaItem[] | null;
+  sections: MediaHomeSection[];
+  refreshing?: boolean;
+  onRefresh?: () => void;
+  notice?: React.ReactNode;
+}) {
+  const theme = useAppTheme();
+  const headerHeight = useHeaderHeight();
+  const refreshControl = onRefresh ? (
+    <SafeAreaRefreshControl
+      underStatusBar={carouselItems !== null}
+      refreshing={refreshing}
+      onRefresh={onRefresh}
+      tintColor={theme.colors.tint}
+    />
+  ) : undefined;
+  const content = (
+    <View
+      removeClippedSubviews={Platform.OS === 'android'}
+      style={{ position: 'relative', gap: theme.spacing.lg, marginTop: theme.spacing.md }}
+    >
+      {notice}
+      {sections.map((section) => {
+        if (section.type === 'userview') {
           return (
-            <Section
+            <UserViewSection
               key={section.key}
               title={section.title}
-              onViewAll={section.onViewAll}
-              items={section.items}
+              userView={section.items}
               isLoading={section.isLoading}
-              type={section.type === 'latest' ? 'series' : 'episode'}
               getItemSource={getItemSource}
               showServerSource={showServerSource}
             />
           );
-        })}
-      </View>
-    </HomeAtmosphereScrollView>
+        }
+        if (!section.isLoading && section.items.length === 0) return null;
+        return (
+          <Section
+            key={section.key}
+            title={section.title}
+            onViewAll={section.onViewAll}
+            items={section.items}
+            isLoading={section.isLoading}
+            type={section.type === 'latest' ? 'series' : 'episode'}
+            getItemSource={getItemSource}
+            showServerSource={showServerSource}
+          />
+        );
+      })}
+    </View>
+  );
+
+  if (carouselItems === null) {
+    return (
+      <PageScrollView
+        style={Platform.OS === 'android' ? { marginTop: headerHeight } : undefined}
+        showsVerticalScrollIndicator={false}
+        refreshControl={refreshControl}
+      >
+        {Platform.OS === 'android' && (
+          <Stack.Screen options={nativeStatusBarOptions(theme.isDark)} />
+        )}
+        {content}
+      </PageScrollView>
+    );
+  }
+
+  return (
+    <CarouselScrollView
+      carouselItems={carouselItems}
+      isCarouselLoading={isCarouselLoading}
+      getItemSource={getItemSource}
+      showServerSource={showServerSource}
+      refreshControl={refreshControl}
+    >
+      {content}
+    </CarouselScrollView>
   );
 }
