@@ -23,37 +23,28 @@ private struct LibraryMenuEntry: Record {
 
 /// Give AppKit ownership of the buttons and the draggable region between them.
 /// Keep the UIKit navigation bars and safe areas intact on pushed screens.
-private final class LibraryToolbarView: ExpoView, NSToolbarDelegate {
+final class LibraryToolbarView: ExpoView {
   let onSelectAction = EventDispatcher()
   let onToggleSidebar = EventDispatcher()
-  private weak var scene: UIWindowScene?
+  private weak var owner: WindowToolbar?
   let account = NSMenuToolbarItem(itemIdentifier: .init("NekoFin.Library.Account"))
   let sidebar = NSToolbarItem(itemIdentifier: .init("NekoFin.Library.Sidebar"))
-  private lazy var toolbar: NSToolbar = {
-    let toolbar = NSToolbar(identifier: .init("NekoFin.Library"))
-    toolbar.displayMode = .iconOnly
-    toolbar.delegate = self
+
+  override func didMoveToWindow() {
+    super.didMoveToWindow()
+    let toolbar = (window?.rootViewController?.viewIfLoaded as? WindowViewport)?.toolbar
+    guard toolbar !== owner else { return }
+    if owner?.library === self { owner?.library = nil }
+    owner = toolbar
+    guard let toolbar else { return }
+
     sidebar.image = UIImage(systemName: "sidebar.left")
     sidebar.isNavigational = true
     sidebar.target = self
     sidebar.action = #selector(toggleLibrarySidebar)
     account.autovalidates = false
     account.showsIndicator = false
-    return toolbar
-  }()
-
-  override func didMoveToWindow() {
-    super.didMoveToWindow()
-    guard scene !== window?.windowScene else { return }
-    if let bar = scene?.titlebar, bar.toolbar === toolbar {
-      bar.toolbar = nil
-    }
-    scene = window?.windowScene
-    guard let bar = scene?.titlebar else { return }
-    bar.titleVisibility = .hidden
-    bar.separatorStyle = .none
-    bar.toolbarStyle = .unified
-    bar.toolbar = toolbar
+    toolbar.library = self
   }
 
   @objc private func toggleLibrarySidebar() {
@@ -72,7 +63,7 @@ private final class LibraryToolbarView: ExpoView, NSToolbarDelegate {
     }
   }
 
-  func menuElement(_ entry: LibraryMenuEntry) -> UIMenuElement {
+  fileprivate func menuElement(_ entry: LibraryMenuEntry) -> UIMenuElement {
     if entry.action < 0 {
       return UIMenu(title: entry.title, options: entry.inline ? .displayInline : [],
                     children: entry.children.map(menuElement))
@@ -83,25 +74,6 @@ private final class LibraryToolbarView: ExpoView, NSToolbarDelegate {
     }
     if !entry.subtitle.isEmpty { action.subtitle = entry.subtitle }
     return action
-  }
-
-  func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-    [sidebar.itemIdentifier, .flexibleSpace, account.itemIdentifier]
-  }
-
-  func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-    toolbarDefaultItemIdentifiers(toolbar)
-  }
-
-  func toolbar(
-    _ toolbar: NSToolbar, itemForItemIdentifier identifier: NSToolbarItem.Identifier,
-    willBeInsertedIntoToolbar flag: Bool
-  ) -> NSToolbarItem? {
-    switch identifier {
-    case sidebar.itemIdentifier: return sidebar
-    case account.itemIdentifier: return account
-    default: return nil
-    }
   }
 }
 
@@ -163,10 +135,10 @@ public class NativeLayoutModule: Module {
       }
     }
 
-    View(PlayerPanelList.self)
+    View(PlayerEpisodeList.self)
 
     View(PlayerToolbarView.self) {
-      Events("onBack", "onMouseMove")
+      Events("onBack", "onMouseMove", "onMenuTracking")
       Prop("playerTitle") { (view: PlayerToolbarView, title: String) in
         view.playerTitle = title
       }
@@ -180,9 +152,6 @@ public class NativeLayoutModule: Module {
 
     View(PlayerKeyCommandsView.self) {
       Events("onPlayerCommand")
-      Prop("panelOpen") { (view: PlayerKeyCommandsView, open: Bool) in
-        view.panelOpen = open
-      }
     }
     #endif
 
@@ -205,7 +174,6 @@ public class NativeLayoutModule: Module {
 /// Keep shortcuts local to the active player so text fields retain their normal bindings.
 final class PlayerKeyCommandsView: ExpoView {
   let onPlayerCommand = EventDispatcher()
-  var panelOpen = false
 
   override var canBecomeFirstResponder: Bool { true }
 
@@ -215,10 +183,7 @@ final class PlayerKeyCommandsView: ExpoView {
   }
 
   override var keyCommands: [UIKeyCommand]? {
-    let keys = panelOpen
-      ? [UIKeyCommand.inputEscape]
-      : [" ", UIKeyCommand.inputLeftArrow, UIKeyCommand.inputRightArrow]
-    return keys.map {
+    [" ", UIKeyCommand.inputLeftArrow, UIKeyCommand.inputRightArrow].map {
       let command = UIKeyCommand(input: $0, modifierFlags: [], action: #selector(handleKey(_:)))
       command.wantsPriorityOverSystemBehavior = true
       return command
@@ -227,7 +192,6 @@ final class PlayerKeyCommandsView: ExpoView {
 
   @objc private func handleKey(_ command: UIKeyCommand) {
     switch command.input {
-    case UIKeyCommand.inputEscape: onPlayerCommand(["action": "dismiss"])
     case " ": onPlayerCommand(["action": "toggle"])
     case UIKeyCommand.inputLeftArrow: onPlayerCommand(["action": "backward"])
     case UIKeyCommand.inputRightArrow: onPlayerCommand(["action": "forward"])

@@ -21,8 +21,6 @@ export function Controls() {
   const panelContent = (() => {
     switch (panels.active?.key) {
       case 'episodes':
-        // Catalyst reuses the panel's native list for both menus and episodes.
-        if (isMacCatalyst) return null;
         return (
           <EpisodePanel
             currentItemId={playback.currentItem?.id}
@@ -49,7 +47,7 @@ export function Controls() {
   return (
     <>
       <View
-        // Flattening this ancestor when accessibility changes detaches the native toolbar.
+        // Keep the native toolbar mounted when the sheet changes accessibility.
         collapsable={!isMacCatalyst}
         accessibilityElementsHidden={isPanelOpen}
         importantForAccessibility={isPanelOpen ? 'no-hide-descendants' : 'auto'}

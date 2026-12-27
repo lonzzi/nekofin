@@ -2,97 +2,68 @@
 import ExpoModulesCore
 import UIKit
 
-/// The player occupies the existing scene. Give its title bar back to the library on exit.
-final class PlayerToolbarView: ExpoView, NSToolbarDelegate {
-  let onBack = EventDispatcher()
-  let onMouseMove = EventDispatcher()
-  var playerTitle = "" { didSet { scene?.title = playerTitle } }
-  var backLabel = "" {
+/// The window owns its toolbar for the whole scene lifetime. Removing the bar,
+/// hiding it or changing its style moves the standard window buttons on macOS.
+@MainActor
+final class WindowToolbar: NSObject, NSToolbarDelegate {
+  private weak var scene: UIWindowScene?
+  private let toolbar = NSToolbar(identifier: .init("NekoFin.Window"))
+  private var libraryTitle: String?
+  weak var library: LibraryToolbarView? { didSet { update() } }
+  weak var player: PlayerToolbarView? {
     didSet {
-      backItem.label = backLabel
-      backItem.toolTip = backLabel
+      if oldValue == nil, player != nil { libraryTitle = scene?.title }
+      update()
     }
   }
-  var controlsVisible = false { didSet { updateVisibility() } }
 
-  private weak var scene: UIWindowScene?
-  private var restoreTitlebar: (() -> Void)?
-  private var lastMotion: TimeInterval = 0
-  private lazy var hover = UIHoverGestureRecognizer(target: self, action: #selector(handleHover))
-  private lazy var backItem: NSToolbarItem = {
-    let item = NSToolbarItem(itemIdentifier: .init("NekoFin.Player.Back"))
-    item.image = UIImage(systemName: "chevron.backward")
-    item.isNavigational = true
-    item.target = self
-    item.action = #selector(goBack)
-    return item
-  }()
-  private lazy var playerToolbar: NSToolbar = {
-    let toolbar = NSToolbar(identifier: .init("NekoFin.Player"))
+  func attach(to scene: UIWindowScene?) {
+    guard self.scene !== scene else { return }
+    if let bar = self.scene?.titlebar, bar.toolbar === toolbar { bar.toolbar = nil }
+    self.scene = scene
+    guard let scene, let bar = scene.titlebar else { return }
+    libraryTitle = scene.title
     toolbar.displayMode = .iconOnly
     toolbar.delegate = self
-    return toolbar
-  }()
-
-  override func didMoveToWindow() {
-    super.didMoveToWindow()
-    guard window?.windowScene !== scene else { return }
-    hover.view?.removeGestureRecognizer(hover)
-    restoreTitlebar?()
-    restoreTitlebar = nil
-    scene = window?.windowScene
-    guard let window, let scene, let bar = scene.titlebar else { return }
-
-    let appearance = window.overrideUserInterfaceStyle
-    let title = scene.title
-    let visibility = bar.titleVisibility
-    let style = bar.toolbarStyle
-    let separator = bar.separatorStyle
-    let autoHide = bar.autoHidesToolbarInFullScreen
-    let toolbar = bar.toolbar
-    restoreTitlebar = { [weak scene, weak window] in
-      window?.overrideUserInterfaceStyle = appearance
-      guard let scene, let bar = scene.titlebar else { return }
-      scene.title = title
-      bar.toolbar = toolbar
-      bar.titleVisibility = visibility
-      bar.toolbarStyle = style
-      bar.separatorStyle = separator
-      bar.autoHidesToolbarInFullScreen = autoHide
-    }
-
-    window.addGestureRecognizer(hover)
-    window.overrideUserInterfaceStyle = .dark
-    scene.title = playerTitle
-    bar.toolbarStyle = .unifiedCompact
+    bar.toolbarStyle = .unified
     bar.separatorStyle = .none
     bar.autoHidesToolbarInFullScreen = true
-    bar.toolbar = playerToolbar
-    updateVisibility()
+    bar.titleVisibility = .hidden
+    bar.toolbar = toolbar
+    update()
   }
 
-  private func updateVisibility() {
-    guard let bar = scene?.titlebar else { return }
-    bar.titleVisibility = controlsVisible ? .visible : .hidden
-    playerToolbar.isVisible = controlsVisible
-  }
-
-  // Observe movement only while this player is mounted, without enabling pointer events app-wide.
-  @objc private func handleHover() {
-    // A click also begins a hover on Catalyst. Let the tap handler own that event.
-    guard hover.state == .changed else { return }
-    let now = ProcessInfo.processInfo.systemUptime
-    guard now - lastMotion >= 0.4 else { return }
-    lastMotion = now
-    onMouseMove([:])
-  }
-
-  @objc private func goBack() {
-    if controlsVisible { onBack([:]) }
+  func update() {
+    guard let scene, let bar = scene.titlebar else { return }
+    let title = player?.playerTitle ?? libraryTitle
+    if scene.title != title { scene.title = title }
+    let showTitle = player?.controlsVisible == true
+    if (bar.titleVisibility == .visible) != showTitle {
+      bar.titleVisibility = showTitle ? .visible : .hidden
+    }
+    let items = toolbarDefaultItemIdentifiers(toolbar)
+    guard toolbar.items.map(\.itemIdentifier) != items else { return }
+    if #available(macCatalyst 18.0, *) {
+      toolbar.itemIdentifiers = items
+    } else {
+      // Keep the flexible space in place even when no page actions are visible.
+      for (index, item) in toolbar.items.enumerated().reversed() where item.itemIdentifier != .flexibleSpace {
+        toolbar.removeItem(at: index)
+      }
+      for (index, id) in items.enumerated() where id != .flexibleSpace {
+        toolbar.insertItem(withItemIdentifier: id, at: index)
+      }
+    }
   }
 
   func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-    [backItem.itemIdentifier, .flexibleSpace]
+    if let player {
+      return player.controlsVisible ? [player.backItem.itemIdentifier, .flexibleSpace] : [.flexibleSpace]
+    }
+    if let library {
+      return [library.sidebar.itemIdentifier, .flexibleSpace, library.account.itemIdentifier]
+    }
+    return [.flexibleSpace]
   }
 
   func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
@@ -103,8 +74,89 @@ final class PlayerToolbarView: ExpoView, NSToolbarDelegate {
     _ toolbar: NSToolbar, itemForItemIdentifier identifier: NSToolbarItem.Identifier,
     willBeInsertedIntoToolbar flag: Bool
   ) -> NSToolbarItem? {
-    if identifier == backItem.itemIdentifier { return backItem }
-    return nil
+    [player?.backItem, library?.sidebar, library?.account].compactMap { $0 }.first {
+      $0.itemIdentifier == identifier
+    }
+  }
+}
+
+final class PlayerToolbarView: ExpoView {
+  let onBack = EventDispatcher()
+  let onMouseMove = EventDispatcher()
+  let onMenuTracking = EventDispatcher()
+
+  // Catalyst presents UIButton menus via AppKit. Its public tracking notifications
+  // cover both primary clicks and keyboard dismissal, unlike context menu callbacks.
+  private static let menuOpened = Notification.Name("NSMenuDidBeginTrackingNotification")
+  private static let menuClosed = Notification.Name("NSMenuDidEndTrackingNotification")
+  private var trackingMenu = false
+
+  var playerTitle = "" { didSet { if playerTitle != oldValue { owner?.update() } } }
+  var backLabel = "" {
+    didSet {
+      backItem.label = backLabel
+      backItem.toolTip = backLabel
+    }
+  }
+  var controlsVisible = false { didSet { if controlsVisible != oldValue { owner?.update() } } }
+
+  private weak var owner: WindowToolbar?
+  private var previousAppearance: UIUserInterfaceStyle = .unspecified
+  private var lastMotion: TimeInterval = 0
+  private lazy var hover = UIHoverGestureRecognizer(target: self, action: #selector(handleHover))
+  fileprivate lazy var backItem: NSToolbarItem = {
+    let item = NSToolbarItem(itemIdentifier: .init("NekoFin.Player.Back"))
+    item.image = UIImage(systemName: "chevron.backward")
+    item.isNavigational = true
+    item.target = self
+    item.action = #selector(goBack)
+    return item
+  }()
+
+  override func didMoveToWindow() {
+    super.didMoveToWindow()
+    let toolbar = (window?.rootViewController?.viewIfLoaded as? WindowViewport)?.toolbar
+    guard toolbar !== owner else { return }
+    let center = NotificationCenter.default
+    center.removeObserver(self, name: Self.menuOpened, object: nil)
+    center.removeObserver(self, name: Self.menuClosed, object: nil)
+    if trackingMenu {
+      trackingMenu = false
+      onMenuTracking(["active": false])
+    }
+    if let previousWindow = hover.view {
+      previousWindow.removeGestureRecognizer(hover)
+      previousWindow.overrideUserInterfaceStyle = previousAppearance
+    }
+    if owner?.player === self { owner?.player = nil }
+    owner = toolbar
+    guard let window, let toolbar else { return }
+    previousAppearance = window.overrideUserInterfaceStyle
+    window.overrideUserInterfaceStyle = .dark
+    window.addGestureRecognizer(hover)
+    center.addObserver(self, selector: #selector(menuTrackingChanged), name: Self.menuOpened, object: nil)
+    center.addObserver(self, selector: #selector(menuTrackingChanged), name: Self.menuClosed, object: nil)
+    toolbar.player = self
+  }
+
+  @objc private func menuTrackingChanged(_ notification: Notification) {
+    let active = notification.name == Self.menuOpened
+    guard active != trackingMenu, !active || (controlsVisible && window?.isKeyWindow == true) else { return }
+    trackingMenu = active
+    onMenuTracking(["active": active])
+  }
+
+  // A click begins a hover on Catalyst. Let the tap handler own that event.
+  @objc private func handleHover() {
+    guard !trackingMenu, hover.state == .changed else { return }
+    let now = ProcessInfo.processInfo.systemUptime
+    guard now - lastMotion >= 0.4 else { return }
+    lastMotion = now
+    onMouseMove([:])
+  }
+
+  @objc private func goBack() {
+    if controlsVisible { onBack([:]) }
   }
 }
 #endif

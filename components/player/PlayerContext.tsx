@@ -130,6 +130,7 @@ export type PlayerControlsState = {
   isBrightnessGestureActive: SharedValue<boolean>;
   hideControlsWithDelay: () => void;
   clearControlsTimeout: () => void;
+  setMenuTracking: (active: boolean) => void;
   onLayout: () => void;
 };
 
@@ -139,7 +140,6 @@ export type PlayerPanelsState = {
   canGoBack: boolean;
   searchRef: RefObject<DanmakuSearchPanelRef | null>;
   onBack: () => void;
-  onMenuAction: (index: number) => void;
   onDismiss: () => void;
   onEpisodeSelect: (episodeId: string) => void;
   onSearch: () => void;

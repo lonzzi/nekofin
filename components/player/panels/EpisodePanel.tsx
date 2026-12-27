@@ -4,6 +4,7 @@ import { NativeSettingsItem } from '@/components/ui/NativeSettings';
 import { SettingsSubtitle, SettingsSymbol, SettingsTitle } from '@/components/ui/SettingsVisual';
 import { useMediaAdapter } from '@/hooks/useMediaAdapter';
 import { useTranslation } from '@/lib/i18n';
+import { isMacCatalyst } from '@/lib/platform';
 import { useAppTheme } from '@/lib/theme';
 import { formatDurationFromTicks } from '@/lib/utils';
 import type { MediaItem } from '@/services/media/types';
@@ -32,8 +33,9 @@ import {
 } from '@expo/ui/swift-ui/modifiers';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { ImageType } from '@jellyfin/sdk/lib/generated-client/models';
+import { requireNativeView } from 'expo';
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View, type NativeSyntheticEvent } from 'react-native';
 
 export type EpisodePanelProps = {
   episodes: readonly MediaItem[];
@@ -49,6 +51,15 @@ type EpisodeRowModel = {
   imageUrl?: string;
   blurhash?: string;
 };
+
+const MacEpisodeList = isMacCatalyst
+  ? requireNativeView<{
+      episodes: EpisodeRowModel[];
+      currentItemId?: string | null;
+      nowPlayingLabel: string;
+      onSelectEpisode: (event: NativeSyntheticEvent<{ id: string }>) => void;
+    }>('NativeLayout', 'PlayerEpisodeList')
+  : null;
 
 const imageOptions = getImagePreferenceOptions(ImageType.Thumb);
 const supportsNativeScrollPosition =
@@ -210,9 +221,10 @@ function EpisodeEmptyState() {
   );
 }
 
-export function useEpisodeRows(episodes: readonly MediaItem[]) {
+export function EpisodePanel({ episodes, currentItemId, onSelectEpisode }: EpisodePanelProps) {
+  const { t: tr } = useTranslation();
   const mediaAdapter = useMediaAdapter();
-  return useMemo<EpisodeRowModel[]>(
+  const rows = useMemo<EpisodeRowModel[]>(
     () =>
       episodes.map((episode) => {
         const seasonEpisode = [
@@ -237,11 +249,34 @@ export function useEpisodeRows(episodes: readonly MediaItem[]) {
       }),
     [episodes, mediaAdapter],
   );
+  if (!rows.length) return <EpisodeEmptyState />;
+
+  if (MacEpisodeList) {
+    return (
+      <MacEpisodeList
+        episodes={rows}
+        currentItemId={currentItemId}
+        nowPlayingLabel={tr('player.nowPlaying')}
+        onSelectEpisode={({ nativeEvent }) => onSelectEpisode(nativeEvent.id)}
+      />
+    );
+  }
+
+  return (
+    <MobileEpisodeList
+      rows={rows}
+      currentItemId={currentItemId}
+      onSelectEpisode={onSelectEpisode}
+    />
+  );
 }
 
-export function EpisodePanel({ episodes, currentItemId, onSelectEpisode }: EpisodePanelProps) {
+function MobileEpisodeList({
+  rows,
+  currentItemId,
+  onSelectEpisode,
+}: Omit<EpisodePanelProps, 'episodes'> & { rows: EpisodeRowModel[] }) {
   const { t: tr } = useTranslation();
-  const rows = useEpisodeRows(episodes);
   const initialTargetId = rows.some((row) => row.id === currentItemId) ? currentItemId : null;
   const scrollTarget = useNativeState<string | null>(initialTargetId ?? null);
   const handlePanelAppear = useCallback(() => {
@@ -251,8 +286,6 @@ export function EpisodePanel({ episodes, currentItemId, onSelectEpisode }: Episo
   useEffect(() => {
     if (Platform.OS === 'ios' && initialTargetId) scrollTarget.set(initialTargetId);
   }, [initialTargetId, scrollTarget]);
-
-  if (rows.length === 0) return <EpisodeEmptyState />;
 
   const rowNodes = rows.map((row) => (
     <EpisodeNativeRow

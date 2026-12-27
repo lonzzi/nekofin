@@ -2,7 +2,6 @@ import { MenuView, type MenuComponentRef, type NativeActionEvent } from '@/compo
 import { usePlayerGestureSettings } from '@/hooks/usePlayerGestureSettings';
 import { useDanmakuSettings } from '@/lib/contexts/DanmakuSettingsContext';
 import { useTranslation } from '@/lib/i18n';
-import { isMacCatalyst } from '@/lib/platform';
 import { storage } from '@/lib/storage';
 import { playbackQualityOptions } from '@/services/media/playbackQuality';
 import { visibleChapters } from '@/services/media/segments';
@@ -50,38 +49,7 @@ const AccessibleMenuView = MenuView as ComponentType<
   AccessibleMenuViewProps & RefAttributes<MenuComponentRef>
 >;
 
-function MacPlayerMenu({
-  accessibilityLabel,
-  actions,
-  children,
-  onPressAction,
-  testID,
-  title,
-}: PlayerMenuProps) {
-  const {
-    controls: { openPanel },
-  } = usePlayer();
-  return (
-    <Pressable
-      accessibilityLabel={accessibilityLabel}
-      accessibilityRole="button"
-      onPress={() =>
-        openPanel({
-          key: 'menu',
-          title: title || accessibilityLabel,
-          actions,
-          onSelect: (event) => onPressAction?.({ nativeEvent: { event } }),
-        })
-      }
-      style={({ pressed }) => [styles.menuAnchor, pressed && styles.pressed]}
-      testID={testID}
-    >
-      <View pointerEvents="none">{children}</View>
-    </Pressable>
-  );
-}
-
-function MobilePlayerMenu(props: PlayerMenuProps) {
+function PlayerMenu(props: PlayerMenuProps) {
   const { t: tr } = useTranslation();
   const menuRef = useRef<MenuComponentRef>(null);
   const handleAccessibilityAction = useCallback<NonNullable<ViewProps['onAccessibilityAction']>>(
@@ -103,8 +71,6 @@ function MobilePlayerMenu(props: PlayerMenuProps) {
     />
   );
 }
-
-const PlayerMenu = isMacCatalyst ? MacPlayerMenu : MobilePlayerMenu;
 
 type ActionButtonProps = {
   accessible?: boolean;

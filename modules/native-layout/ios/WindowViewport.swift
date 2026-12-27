@@ -8,6 +8,7 @@ import UIKit
 public final class WindowViewport: UIView {
   fileprivate let carouselLayers = NSHashTable<CarouselLayerView>.weakObjects()
   fileprivate var isBuffered: Bool { surface.bounds.size != bounds.size }
+  let toolbar = WindowToolbar()
   private let surface: UIView
   private var settle: DispatchWorkItem?
   private var lastSize = CGSize.zero
@@ -22,6 +23,11 @@ public final class WindowViewport: UIView {
 
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+  public override func didMoveToWindow() {
+    super.didMoveToWindow()
+    toolbar.attach(to: window?.windowScene)
+  }
 
   public override func layoutSubviews() {
     super.layoutSubviews()
@@ -39,7 +45,7 @@ public final class WindowViewport: UIView {
     // Keep the player, zoom and fullscreen transitions at their exact bounds.
     let margin = CGSize(width: 160, height: 100)
     if previous == .zero || surface.bounds.isEmpty || scene?.isFullScreen == true
-      || scene?.titlebar?.toolbar?.delegate is PlayerToolbarView
+      || toolbar.player != nil
       || abs(size.width - previous.width) > margin.width
       || abs(size.height - previous.height) > margin.height {
       surface.frame = bounds

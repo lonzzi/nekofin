@@ -22,6 +22,7 @@ const MacPlayerToolbar = isMacCatalyst
       ViewProps & {
         playerTitle: string;
         onMouseMove: () => void;
+        onMenuTracking: (event: { nativeEvent: { active: boolean } }) => void;
         backLabel: string;
         controlsVisible: boolean;
         onBack: () => void;
@@ -83,6 +84,7 @@ export function TopControls() {
       style={StyleSheet.absoluteFill}
       playerTitle={playerTitle}
       onMouseMove={handleMouseMove}
+      onMenuTracking={({ nativeEvent }) => controls.setMenuTracking(nativeEvent.active)}
       backLabel={tr('common.back')}
       controlsVisible={showControls && !isLocked}
       onBack={isPanelOpen ? panels.onDismiss : handleBackPress}

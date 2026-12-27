@@ -11,7 +11,6 @@ import {
   INITIAL_PLAYER_PANEL_STATE,
   isPlayerPanelOpen,
   playerPanelReducer,
-  selectPlayerMenuItem,
   type PlayerPanelRoute,
 } from './panels/playerPanelRoute';
 import type {
@@ -72,6 +71,7 @@ export function usePlayerControls(
   const isPanelOpen = isPlayerPanelOpen(panelState);
   const lockControlVisible =
     overlaysVisible && hasEntered && !isPanelOpen && (isLocked ? showLockControl : showControls);
+  const isMenuTracking = useRef(false);
   const isPanelOpenRef = useRef(isPanelOpen);
   isPanelOpenRef.current = isPanelOpen;
 
@@ -155,6 +155,7 @@ export function usePlayerControls(
 
     if (
       !autoHideControls ||
+      isMenuTracking.current ||
       (!isLockedRef.current && isLoading) ||
       isPanelOpenRef.current ||
       isScreenReaderEnabled
@@ -165,6 +166,7 @@ export function usePlayerControls(
     controlsTimeout.current = setTimeout(() => {
       if (
         !isDragging &&
+        !isMenuTracking.current &&
         !isPanelOpenRef.current &&
         !isGestureSeekingActive.value &&
         !isVolumeGestureActive.value &&
@@ -183,6 +185,16 @@ export function usePlayerControls(
     isVolumeGestureActive,
     isBrightnessGestureActive,
   ]);
+
+  // A hover or playback update can re-arm the timer while a native menu is open.
+  const setMenuTracking = useCallback(
+    (active: boolean) => {
+      isMenuTracking.current = active;
+      if (active) clearControlsTimeout();
+      else if (controlsVisible) hideControlsWithDelay();
+    },
+    [clearControlsTimeout, controlsVisible, hideControlsWithDelay],
+  );
 
   useEffect(() => {
     void AccessibilityInfo.isReduceMotionEnabled().then(setIsReduceMotionEnabled);
@@ -244,13 +256,11 @@ export function usePlayerControls(
   ]);
 
   const panelTitle =
-    activePanel?.key === 'menu'
-      ? activePanel.title
-      : activePanel?.key === 'episodes'
-        ? tr('media.series')
-        : activePanel?.key === 'danmakuSearch'
-          ? searchNavigation.title
-          : tr('danmaku.comments');
+    activePanel?.key === 'episodes'
+      ? tr('media.series')
+      : activePanel?.key === 'danmakuSearch'
+        ? searchNavigation.title
+        : tr('danmaku.comments');
 
   const handleEpisodeSelect = useCallback(
     (episodeId: string) => {
@@ -293,6 +303,7 @@ export function usePlayerControls(
       isBrightnessGestureActive,
       hideControlsWithDelay,
       clearControlsTimeout,
+      setMenuTracking,
       onLayout: handleControlsLayout,
     },
     panels: {
@@ -303,7 +314,6 @@ export function usePlayerControls(
         (activePanel?.key === 'danmakuSearch' && searchNavigation.canGoBack),
       searchRef: danmakuSearchPanelRef,
       onBack: backPanel,
-      onMenuAction: (index) => selectPlayerMenuItem(activePanel, index, pushPanel, closePanel),
       onDismiss: closePanel,
       onEpisodeSelect: handleEpisodeSelect,
       onSearch: handleOpenDanmakuSearch,

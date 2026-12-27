@@ -1,5 +1,4 @@
 import { useTranslation } from '@/lib/i18n';
-import { isMacCatalyst } from '@/lib/platform';
 import { useAppTheme } from '@/lib/theme';
 import {
   BottomSheet,
@@ -21,15 +20,9 @@ import {
   tint,
 } from '@expo/ui/swift-ui/modifiers';
 
-import { MacPlayerPanel } from './MacPlayerPanel';
 import { usePlayerPanelPresentation, type PlayerPanelHostProps } from './playerPanelPresentation';
 
 export function PlayerPanelHost(props: PlayerPanelHostProps) {
-  if (isMacCatalyst) return <MacPlayerPanel {...props} />;
-  return <PlayerSheet {...props} />;
-}
-
-function PlayerSheet(props: PlayerPanelHostProps) {
   const { t: tr } = useTranslation();
   const { visible, onDismiss, testID = 'player-panel-host' } = props;
   const theme = useAppTheme();
