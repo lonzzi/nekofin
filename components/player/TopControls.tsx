@@ -47,7 +47,7 @@ export function TopControls() {
   const goToDestination = useAppNavigation();
   const { t: tr } = useTranslation();
   const {
-    playback: { title, danmakuComments, hdrState },
+    playback: { title },
     controls,
     panels,
   } = usePlayer();
@@ -70,19 +70,11 @@ export function TopControls() {
     else controls.setShowControls(true);
   };
 
-  const playerTitle = [
-    title,
-    hdrState?.isHdr && (hdrState.hdrFormat === 'hlg' ? 'HLG' : 'HDR'),
-    danmakuComments.length > 0 && tr('danmaku.commentCount', { count: danmakuComments.length }),
-  ]
-    .filter(Boolean)
-    .join(' · ');
-
   return (
     <MacPlayerToolbar
       pointerEvents="none"
       style={StyleSheet.absoluteFill}
-      playerTitle={playerTitle}
+      playerTitle={title}
       onMouseMove={handleMouseMove}
       onMenuTracking={({ nativeEvent }) => controls.setMenuTracking(nativeEvent.active)}
       backLabel={tr('common.back')}

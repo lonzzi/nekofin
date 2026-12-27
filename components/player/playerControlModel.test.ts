@@ -14,11 +14,13 @@ describe('player control model', () => {
     const desktop = { desktop: true, isLocked: false, showControls: false, showLockControl: false };
     expect(derivePlayerSurfaceAction({ ...desktop, isPlaying: true })).toEqual({
       key: 'playPause',
+      doubleTap: 'fullScreen',
       label: 'player.pause',
     });
     expect(derivePlayerSurfaceAction({ ...desktop, isPlaying: false, showControls: true })).toEqual(
       {
         key: 'playPause',
+        doubleTap: 'fullScreen',
         label: 'player.play',
       },
     );
@@ -34,10 +36,12 @@ describe('player control model', () => {
     };
     expect(derivePlayerSurfaceAction(mobile)).toEqual({
       key: 'toggleControls',
+      doubleTap: 'playPause',
       label: 'player.showControls',
     });
     expect(derivePlayerSurfaceAction({ ...mobile, isLocked: true })).toEqual({
       key: 'toggleControls',
+      doubleTap: null,
       label: 'player.showUnlockButton',
     });
   });

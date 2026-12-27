@@ -34,13 +34,9 @@ final class WindowToolbar: NSObject, NSToolbarDelegate {
   }
 
   func update() {
-    guard let scene, let bar = scene.titlebar else { return }
+    guard let scene else { return }
     let title = player?.playerTitle ?? libraryTitle
     if scene.title != title { scene.title = title }
-    let showTitle = player?.controlsVisible == true
-    if (bar.titleVisibility == .visible) != showTitle {
-      bar.titleVisibility = showTitle ? .visible : .hidden
-    }
     let items = toolbarDefaultItemIdentifiers(toolbar)
     guard toolbar.items.map(\.itemIdentifier) != items else { return }
     if #available(macCatalyst 18.0, *) {
@@ -201,7 +197,13 @@ final class PlayerFullScreenButton: ExpoView {
   }
 
   @objc private func toggle() {
-    guard let window, window.isKeyWindow else { return }
+    window?.togglePlayerFullScreen()
+  }
+}
+
+extension UIWindow {
+  func togglePlayerFullScreen() {
+    guard isKeyWindow, (rootViewController?.viewIfLoaded as? WindowViewport)?.toolbar.player != nil else { return }
     let action = NSSelectorFromString("toggleFullScreen:")
 
     // Catalyst exposes the scene's status but only AppKit owns the window action.

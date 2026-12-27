@@ -68,7 +68,11 @@ export function derivePlayerSurfaceAction({
   showLockControl,
 }: PlayerControlsState & { desktop: boolean; isPlaying: boolean }) {
   if (desktop) {
-    return { key: 'playPause', label: isPlaying ? 'player.pause' : 'player.play' } as const;
+    return {
+      key: 'playPause',
+      doubleTap: 'fullScreen',
+      label: isPlaying ? 'player.pause' : 'player.play',
+    } as const;
   }
 
   const label = isLocked
@@ -78,7 +82,7 @@ export function derivePlayerSurfaceAction({
     : showControls
       ? 'player.hideControls'
       : 'player.showControls';
-  return { key: 'toggleControls', label } as const;
+  return { key: 'toggleControls', doubleTap: isLocked ? null : 'playPause', label } as const;
 }
 
 export function deriveTransportActions({

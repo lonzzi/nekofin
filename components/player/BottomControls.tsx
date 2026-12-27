@@ -1,8 +1,10 @@
 import { useCurrentTime } from '@/hooks/useCurrentTime';
+import { useTranslation } from '@/lib/i18n';
+import { isMacCatalyst } from '@/lib/platform';
 import { formatTimeWorklet } from '@/lib/utils';
 import { visibleChapters } from '@/services/media/segments';
 import { useCallback } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useDerivedValue,
@@ -17,6 +19,36 @@ import { PlayerProgressSlider } from './PlayerProgressSlider';
 import { TransportControls } from './TransportControls';
 import { useOverlayInsets } from './useOverlayInsets';
 import { usePlaybackCacheProgress } from './usePlaybackCache';
+
+// The macOS window toolbar retracts in full screen. Keep playback information
+// with the timeline so it follows the controls in either window mode.
+function DesktopPlaybackInfo() {
+  const { t: tr } = useTranslation();
+  const {
+    playback: { title, hdrState, danmakuComments },
+    controls: { fadeAnim },
+  } = usePlayer();
+  const fade = useAnimatedStyle(() => ({ opacity: fadeAnim.value }));
+  const details = [
+    hdrState?.isHdr && (hdrState.hdrFormat === 'hlg' ? 'HLG' : 'HDR'),
+    danmakuComments.length > 0 && tr('danmaku.commentCount', { count: danmakuComments.length }),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+  return (
+    <Animated.View pointerEvents="none" style={[styles.desktopInfo, fade]}>
+      <Text numberOfLines={1} style={[styles.infoText, styles.desktopTitle]}>
+        {title}
+      </Text>
+      {details ? (
+        <Text numberOfLines={1} style={[styles.infoText, styles.desktopDetails]}>
+          {details}
+        </Text>
+      ) : null}
+    </Animated.View>
+  );
+}
 
 export function BottomControls() {
   const { side, safeSideGap, bottomExtra, maxContentWidth } = useOverlayInsets();
@@ -116,6 +148,7 @@ export function BottomControls() {
       style={[styles.container, { bottom: bottomInset, left: leftInset, right: rightInset }]}
     >
       <View pointerEvents="box-none" style={[styles.content, { maxWidth: maxContentWidth }]}>
+        {isMacCatalyst && <DesktopPlaybackInfo />}
         <View pointerEvents="box-none" style={styles.metadataRow}>
           <PlaybackInfoBadges cacheSample={prefetch.sample} />
           <Animated.Text pointerEvents="none" style={[styles.timeText, fadeAnimatedStyle]}>
@@ -184,6 +217,28 @@ const styles = StyleSheet.create({
     gap: 0,
     width: '100%',
   },
+  desktopInfo: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 12,
+    marginBottom: 6,
+  },
+  infoText: {
+    textShadowColor: 'rgba(0,0,0,0.7)',
+    textShadowOffset: { height: 1, width: 0 },
+    textShadowRadius: 4,
+  },
+  desktopTitle: {
+    flexShrink: 1,
+    fontWeight: '600',
+    color: '#fff',
+    fontSize: 20,
+  },
+  desktopDetails: {
+    color: 'rgba(255,255,255,0.88)',
+    fontSize: 14,
+    fontWeight: '500',
+  },
   metadataRow: {
     alignItems: 'center',
     flexDirection: 'row',
@@ -214,7 +269,7 @@ const styles = StyleSheet.create({
     columnGap: 8,
     rowGap: 4,
     justifyContent: 'space-between',
-    // Reserve room for the standalone lock button at the bottom right.
+    // Reserve room for the lock or full-screen button at the bottom right.
     paddingRight: 52,
   },
   actionRow: {

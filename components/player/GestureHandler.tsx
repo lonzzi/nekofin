@@ -1,6 +1,7 @@
 import { usePlayerGestureSettings } from '@/hooks/usePlayerGestureSettings';
 import { useTranslation } from '@/lib/i18n';
 import { isMacCatalyst } from '@/lib/platform';
+import { requireNativeModule } from 'expo';
 import * as Brightness from 'expo-brightness';
 import * as Haptics from 'expo-haptics';
 import { Fragment, useCallback, useEffect, useState } from 'react';
@@ -23,6 +24,10 @@ import { usePlayer } from './PlayerContext';
 import { derivePlayerSurfaceAction } from './playerControlModel';
 
 type PanMode = VerticalGestureMode | 'seek';
+
+const macWindow = isMacCatalyst
+  ? requireNativeModule<{ togglePlayerFullScreen(): Promise<void> }>('NativeLayout')
+  : null;
 
 const selectionFeedback = () => {
   void Haptics.selectionAsync();
@@ -244,14 +249,6 @@ export function GestureHandler() {
       panMode.value = null;
     });
 
-  const doubleTapGesture = Gesture.Tap()
-    .enabled(!isLocked && !isPanelOpen && !isDragging)
-    .numberOfTaps(2)
-    .maxDuration(250)
-    .maxDelay(250)
-    .onEnd((_event, success) => {
-      if (success) scheduleOnRN(handlePlayPause);
-    });
   const surface = derivePlayerSurfaceAction({
     desktop: isMacCatalyst,
     isPlaying,
@@ -261,6 +258,21 @@ export function GestureHandler() {
   });
   const singleTapPlayback = surface.key === 'playPause';
   const handleTap = singleTapPlayback ? handlePlayPause : toggleControlsVisibility;
+  const handleFullScreen = useCallback(() => {
+    if (isInteractionLocked() || !macWindow) return;
+    setShowControls(true);
+    hideControlsWithDelay();
+    void macWindow.togglePlayerFullScreen();
+  }, [hideControlsWithDelay, isInteractionLocked, setShowControls]);
+  const handleDoubleTap = surface.doubleTap === 'fullScreen' ? handleFullScreen : handlePlayPause;
+  const doubleTapGesture = Gesture.Tap()
+    .enabled(surface.doubleTap !== null && !isPanelOpen && !isDragging)
+    .numberOfTaps(2)
+    .maxDuration(250)
+    .maxDelay(isMacCatalyst ? 220 : 250)
+    .onEnd((_event, success) => {
+      if (success) scheduleOnRN(handleDoubleTap);
+    });
   const tapGesture = Gesture.Tap()
     .enabled(!isPanelOpen && !isDragging)
     .maxDuration(280)
@@ -287,8 +299,8 @@ export function GestureHandler() {
   const composed = Gesture.Race(
     longPressGesture,
     panGesture,
-    // Mouse clicks should not wait for the phone double-tap recognizer.
-    singleTapPlayback ? tapGesture : Gesture.Exclusive(doubleTapGesture, tapGesture),
+    // Resolve the double click before committing any playback change.
+    Gesture.Exclusive(doubleTapGesture, tapGesture),
   );
 
   return (

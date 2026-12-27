@@ -215,6 +215,11 @@ public class NativeLayoutModule: Module {
       }
     }
 
+    AsyncFunction("togglePlayerFullScreen") { [weak self] in
+      let controller = self?.appContext?.utilities?.currentViewController()
+      controller?.viewIfLoaded?.window?.togglePlayerFullScreen()
+    }.runOnQueue(.main)
+
     View(PlayerFullScreenButton.self) {
       Prop("enterLabel") { (view: PlayerFullScreenButton, label: String) in
         view.enterLabel = label
