@@ -22,3 +22,9 @@ export const tabletDestinations = sidebarOrder.map((key) => {
 export function tabletDestinationKey(segments: readonly string[]) {
   return navigationDestinations.find((entry) => segments.includes(entry.name))?.key ?? 'home';
 }
+
+/** Only the library landing page owns the Mac window toolbar. */
+export function isLibraryHome(segments: readonly string[]) {
+  const [group, tab, screen, ...rest] = segments;
+  return group === '(tabs)' && tab === '(home)' && (!screen || screen === 'index') && !rest.length;
+}

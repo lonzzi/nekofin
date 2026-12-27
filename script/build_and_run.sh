@@ -30,6 +30,11 @@ rsync -a --delete --exclude=node_modules --exclude=build --exclude=.gradle \
 )
 cd "$work/src"
 HUSKY=0 bun install --frozen-lockfile
+# Apply carousel opacity and transform updates directly to native views.
+# Only the staged Catalyst project uses this Reanimated build flag.
+bun -e 'const pkg = await Bun.file("package.json").json()
+  pkg.reanimated.staticFeatureFlags.IOS_SYNCHRONOUSLY_UPDATE_UI_PROPS = true
+  await Bun.write("package.json", JSON.stringify(pkg, null, 2) + "\n")'
 export NODE_ENV=production
 node_modules/.bin/expo prebuild --platform ios --no-install --no-clean
 

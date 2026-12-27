@@ -10,6 +10,7 @@ import {
   DETAIL_MORE_MENU_ICONS,
   getNativeToolbarIcon,
 } from '@/components/navigation/nativeToolbarIcons';
+import { VerticalGradient } from '@/components/ui/VerticalGradient';
 import { useContentDimensions, useLargeContentLayout } from '@/hooks/useContentDimensions';
 import { DetailBundle, useDetailBundle } from '@/hooks/useDetailBundle';
 import { useMediaAdapter } from '@/hooks/useMediaAdapter';
@@ -23,7 +24,6 @@ import { mediaQueryKeys } from '@/services/media/queryKeys';
 import { itemDetailQueryOptions } from '@/services/media/queryOptions';
 import type { MediaItem } from '@/services/media/types';
 import { useQuery, useQueryClient, UseQueryResult } from '@tanstack/react-query';
-import { LinearGradient } from 'expo-linear-gradient';
 import { openBrowserAsync } from 'expo-web-browser';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Platform, Share, Text, View } from 'react-native';
@@ -300,7 +300,7 @@ function DetailViewContent({
         allowDownscaling={!(Platform.OS === 'android' && tablet)}
       />
       {!!item && (
-        <LinearGradient
+        <VerticalGradient
           colors={[theme.colors.mediaScrimSoft, 'rgba(0,0,0,0.16)', theme.colors.mediaScrim]}
           locations={[0, 0.52, 1]}
           pointerEvents="none"

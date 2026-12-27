@@ -40,7 +40,7 @@ import { useCallback, useMemo, useState, type ComponentProps, type PropsWithChil
 import { Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { tabletDestinationKey, tabletDestinations } from './tabletDestinations';
+import { isLibraryHome, tabletDestinationKey, tabletDestinations } from './tabletDestinations';
 import { TabletSidebarContext } from './TabletSidebarContext';
 import { useSidebarServers } from './useSidebarServers';
 
@@ -95,9 +95,14 @@ function SplitNavigation({ children }: PropsWithChildren) {
     setVisibility('all');
     setCompactColumn('sidebar');
   }, [setVisibility, setCompactColumn]);
+  const toggleSidebar = useCallback(() => {
+    if (visibility === 'detailOnly') return showSidebar();
+    setVisibility('detailOnly');
+    setCompactColumn('detail');
+  }, [visibility, showSidebar, setVisibility, setCompactColumn]);
   const sidebar = useMemo(
-    () => ({ isCollapsed: visibility === 'detailOnly', showSidebar }),
-    [visibility, showSidebar],
+    () => ({ isCollapsed: visibility === 'detailOnly', showSidebar, toggleSidebar }),
+    [visibility, showSidebar, toggleSidebar],
   );
 
   return (
@@ -122,8 +127,9 @@ function SplitNavigation({ children }: PropsWithChildren) {
               }}
               modifiers={[
                 listStyle('sidebar'),
-                navigationTitle('NekoFin'),
-                navigationBarTitleDisplayMode('large'),
+                ...(isMacCatalyst && isLibraryHome(segments)
+                  ? [embeddedNavigationBar()]
+                  : [navigationTitle('NekoFin'), navigationBarTitleDisplayMode('large')]),
                 navigationSplitViewColumnWidth({ min: 260, ideal: 280, max: 320 }),
               ]}
             >

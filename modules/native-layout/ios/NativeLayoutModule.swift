@@ -10,6 +10,104 @@ private struct EmbeddedNavigationBarModifier: ViewModifier {
   }
 }
 
+#if targetEnvironment(macCatalyst)
+private struct LibraryMenuEntry: Record {
+  @Field var title = ""
+  @Field var subtitle = ""
+  @Field var action = -1
+  @Field var selected = false
+  @Field var disabled = false
+  @Field var inline = false
+  @Field var children: [LibraryMenuEntry] = []
+}
+
+/// Give AppKit ownership of the buttons and the draggable region between them.
+/// Keep the UIKit navigation bars and safe areas intact on pushed screens.
+private final class LibraryToolbarView: ExpoView, NSToolbarDelegate {
+  let onSelectAction = EventDispatcher()
+  let onToggleSidebar = EventDispatcher()
+  private weak var scene: UIWindowScene?
+  let account = NSMenuToolbarItem(itemIdentifier: .init("NekoFin.Library.Account"))
+  let sidebar = NSToolbarItem(itemIdentifier: .init("NekoFin.Library.Sidebar"))
+  private lazy var toolbar: NSToolbar = {
+    let toolbar = NSToolbar(identifier: .init("NekoFin.Library"))
+    toolbar.displayMode = .iconOnly
+    toolbar.delegate = self
+    sidebar.image = UIImage(systemName: "sidebar.left")
+    sidebar.isNavigational = true
+    sidebar.target = self
+    sidebar.action = #selector(toggleLibrarySidebar)
+    account.autovalidates = false
+    return toolbar
+  }()
+
+  override func didMoveToWindow() {
+    super.didMoveToWindow()
+    guard scene !== window?.windowScene else { return }
+    if let bar = scene?.titlebar, bar.toolbar === toolbar {
+      bar.toolbar = nil
+    }
+    scene = window?.windowScene
+    guard let bar = scene?.titlebar else { return }
+    bar.titleVisibility = .hidden
+    bar.separatorStyle = .none
+    bar.toolbarStyle = .unifiedCompact
+    bar.toolbar = toolbar
+  }
+
+  @objc private func toggleLibrarySidebar() {
+    onToggleSidebar([:])
+  }
+
+  func setAvatar(_ uri: String) {
+    // The existing avatar module provides a circular, locally cached PNG.
+    if let url = URL(string: uri), url.isFileURL, let image = UIImage(contentsOfFile: url.path),
+      let bitmap = image.cgImage {
+      account.image = UIImage(cgImage: bitmap, scale: CGFloat(bitmap.width) / 24, orientation: .up)
+        .withRenderingMode(.alwaysOriginal)
+    } else {
+      account.image = UIImage(systemName: "person.crop.circle")
+    }
+  }
+
+  func menuElement(_ entry: LibraryMenuEntry) -> UIMenuElement {
+    if entry.action < 0 {
+      return UIMenu(title: entry.title, options: entry.inline ? .displayInline : [],
+                    children: entry.children.map(menuElement))
+    }
+    let action = UIAction(title: entry.title, attributes: entry.disabled ? .disabled : [],
+                          state: entry.selected ? .on : .off) { [weak self] _ in
+      self?.onSelectAction(["index": entry.action])
+    }
+    if !entry.subtitle.isEmpty { action.subtitle = entry.subtitle }
+    return action
+  }
+
+  func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
+    [sidebar.itemIdentifier, .flexibleSpace, account.itemIdentifier]
+  }
+
+  func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
+    toolbarDefaultItemIdentifiers(toolbar)
+  }
+
+  func toolbar(
+    _ toolbar: NSToolbar, itemForItemIdentifier identifier: NSToolbarItem.Identifier,
+    willBeInsertedIntoToolbar flag: Bool
+  ) -> NSToolbarItem? {
+    switch identifier {
+    case sidebar.itemIdentifier: return sidebar
+    case account.itemIdentifier: return account
+    default: return nil
+    }
+  }
+}
+
+private final class WindowGradientView: ExpoView {
+  override class var layerClass: AnyClass { CAGradientLayer.self }
+}
+#endif
+
 public class NativeLayoutModule: Module {
   public func definition() -> ModuleDefinition {
     Name("NativeLayout")
@@ -21,6 +119,36 @@ public class NativeLayoutModule: Module {
     }
 
     #if targetEnvironment(macCatalyst)
+    View(LibraryToolbarView.self) {
+      Events("onSelectAction", "onToggleSidebar")
+      Prop("sidebarLabel") { (view: LibraryToolbarView, label: String) in
+        view.sidebar.label = label
+        view.sidebar.toolTip = label
+      }
+      Prop("accountLabel") { (view: LibraryToolbarView, label: String) in
+        view.account.label = label
+        view.account.toolTip = label
+      }
+      Prop("avatarUri") { (view: LibraryToolbarView, uri: String) in
+        view.setAvatar(uri)
+      }
+      Prop("disabled") { (view: LibraryToolbarView, disabled: Bool) in
+        view.account.isEnabled = !disabled
+      }
+      Prop("entries") { (view: LibraryToolbarView, entries: [LibraryMenuEntry]) in
+        view.account.itemMenu = UIMenu(children: entries.map(view.menuElement))
+      }
+    }
+
+    View(WindowGradientView.self) {
+      Prop("colors") { (view: WindowGradientView, colors: [UIColor]) in
+        (view.layer as? CAGradientLayer)?.colors = colors.map { $0.cgColor }
+      }
+      Prop("locations") { (view: WindowGradientView, locations: [CGFloat]?) in
+        (view.layer as? CAGradientLayer)?.locations = locations?.map { NSNumber(value: Double($0)) }
+      }
+    }
+
     View(PlayerToolbarView.self) {
       Events("onBack", "onMouseMove")
       Prop("videoAspect") { (view: PlayerToolbarView, aspect: Double) in

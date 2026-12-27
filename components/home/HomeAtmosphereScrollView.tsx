@@ -4,7 +4,7 @@ import { nativeStatusBarOptions } from '@/components/navigation/nativeStackConfi
 import ParallaxScrollView, {
   resolveParallaxHeaderOverscrollExtent,
 } from '@/components/ParallaxScrollView';
-import { LinearGradient } from 'expo-linear-gradient';
+import { VerticalGradient } from '@/components/ui/VerticalGradient';
 import { Stack } from 'expo-router';
 import { useIsFocused } from 'expo-router/react-navigation';
 import {
@@ -110,7 +110,7 @@ export function HomeAtmosphereScrollView({
   const resolvedHeaderOverlay =
     headerFadeMode === 'overlay' && headerFadeGradient ? (
       <>
-        <LinearGradient
+        <VerticalGradient
           colors={headerFadeGradient.colors as unknown as readonly [string, string, ...string[]]}
           locations={
             headerFadeGradient.locations as unknown as readonly [number, number, ...number[]]

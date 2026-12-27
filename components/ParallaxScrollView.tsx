@@ -1,10 +1,10 @@
 import { HeaderMediaFade } from '@/components/parallax/HeaderMediaFade';
 import { useParallaxMotion } from '@/components/parallax/useParallaxMotion';
 import { ThemedView } from '@/components/ThemedView';
+import { VerticalGradient } from '@/components/ui/VerticalGradient';
 import { useColorScheme } from '@/hooks/useColorScheme';
 import MaskedView from '@react-native-masked-view/masked-view';
 import { BlurTint, BlurView } from 'expo-blur';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useMemo, type PropsWithChildren, type ReactElement } from 'react';
 import {
   Easing,
@@ -199,7 +199,7 @@ export default function ParallaxScrollView({
             {enableBlurEffect ? (
               <MaskedView
                 maskElement={
-                  <LinearGradient
+                  <VerticalGradient
                     locations={locations as unknown as readonly [number, number, ...number[]]}
                     colors={colors as unknown as readonly [string, string, ...string[]]}
                     style={StyleSheet.absoluteFill}
@@ -223,7 +223,7 @@ export default function ParallaxScrollView({
                 />
               </MaskedView>
             ) : (
-              <LinearGradient
+              <VerticalGradient
                 colors={
                   gradientColors ?? (colors as unknown as readonly [string, string, ...string[]])
                 }

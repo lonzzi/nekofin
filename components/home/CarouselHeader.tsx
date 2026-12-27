@@ -7,6 +7,7 @@ import { ThemedText } from '@/components/ThemedText';
 import { GlassCard } from '@/components/ui/GlassCard';
 import { IconSymbol } from '@/components/ui/IconSymbol';
 import { SkeletonMediaHero } from '@/components/ui/Skeleton';
+import { VerticalGradient } from '@/components/ui/VerticalGradient';
 import { useTracedRouter } from '@/hooks/performance/useTracedRouter';
 import { useContentDimensions, useLargeContentLayout } from '@/hooks/useContentDimensions';
 import { useMediaAdapter } from '@/hooks/useMediaAdapter';
@@ -19,7 +20,6 @@ import { MediaItem } from '@/services/media/types';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -372,7 +372,7 @@ function CarouselOverlay({ imageInfo, item, showLogo, hasPagination }: CarouselO
 
 function CarouselGradientScrim() {
   return (
-    <LinearGradient
+    <VerticalGradient
       colors={['transparent', 'rgba(0,0,0,0.78)']}
       locations={[0.42, 1]}
       style={styles.gradientScrim}

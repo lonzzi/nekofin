@@ -54,7 +54,11 @@ export function useContentDimensions() {
   return { ...window, ...(content ?? {}) };
 }
 
-export function useLargeContentLayout() {
+// Catalyst and iPad always use the large presentation, even in a narrow pane.
+export const useLargeContentLayout =
+  Platform.OS === 'ios' && Platform.isPad ? () => true : useWideContentLayout;
+
+function useWideContentLayout() {
   const { width } = useContentDimensions();
-  return (Platform.OS === 'ios' && Platform.isPad) || width >= TABLET_MIN_WIDTH;
+  return width >= TABLET_MIN_WIDTH;
 }

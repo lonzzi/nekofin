@@ -1,6 +1,6 @@
 import { RetryableImage } from '@/components/RetryableImage';
+import { VerticalGradient } from '@/components/ui/VerticalGradient';
 import { useLargeContentLayout } from '@/hooks/useContentDimensions';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useMemo, type ReactNode } from 'react';
 import { Easing, Platform, StyleSheet, View } from 'react-native';
 import { easeGradient } from 'react-native-easing-gradient';
@@ -79,7 +79,7 @@ export function HomeAtmosphereBackdrop({
           transition={{ duration: imageTransitionDuration, timing: 'ease-in-out' }}
         />
       ) : null}
-      <LinearGradient
+      <VerticalGradient
         colors={getGradientColors(atmosphereGradient.colors)}
         locations={getGradientLocations(atmosphereGradient.locations)}
         style={styles.gradient}

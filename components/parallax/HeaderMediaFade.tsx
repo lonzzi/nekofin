@@ -1,5 +1,5 @@
+import { VerticalGradient } from '@/components/ui/VerticalGradient';
 import MaskedView from '@react-native-masked-view/masked-view';
-import { LinearGradient } from 'expo-linear-gradient';
 import type { PropsWithChildren } from 'react';
 import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 
@@ -13,7 +13,7 @@ export function HeaderMediaFade({
     <MaskedView
       style={style}
       maskElement={
-        <LinearGradient
+        <VerticalGradient
           colors={HEADER_FADE_COLORS}
           locations={HEADER_FADE_LOCATIONS}
           style={StyleSheet.absoluteFill}

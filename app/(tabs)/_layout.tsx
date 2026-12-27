@@ -1,25 +1,26 @@
-import { FloatingTabBarInsetProvider } from '@/components/navigation/FloatingTabBarInset';
+import {
+  FloatingTabBarInsetProvider,
+  useTabBarLayout,
+} from '@/components/navigation/FloatingTabBarInset';
 import { navigationDestinations } from '@/components/navigation/navigationDestinations';
 import { TabletNavigation } from '@/components/navigation/TabletNavigation';
-import { usesAndroidNavigationRail } from '@/lib/adaptiveLayout';
 import { useTranslation } from '@/lib/i18n';
 import { isMacCatalyst } from '@/lib/platform';
 import { useAppTheme } from '@/lib/theme';
 import { useOuterTheme } from '@/lib/theme/OuterTheme';
 import { NativeTabs } from 'expo-router/unstable-native-tabs';
-import { Platform, useWindowDimensions } from 'react-native';
+import { Platform } from 'react-native';
 
 export default function TabLayout() {
   useTranslation();
   const accentColor = useOuterTheme().colors.tint;
   const theme = useAppTheme();
   const tablet = Platform.OS === 'ios' && Platform.isPad;
-  const { width, height } = useWindowDimensions();
-  const rail = Platform.OS === 'android' && usesAndroidNavigationRail(width, height);
+  const { rail, bottomInset } = useTabBarLayout();
 
   return (
     <TabletNavigation>
-      <FloatingTabBarInsetProvider>
+      <FloatingTabBarInsetProvider value={bottomInset}>
         <NativeTabs
           sidebarAdaptable={tablet && !isMacCatalyst ? true : undefined}
           hidden={rail || isMacCatalyst}
