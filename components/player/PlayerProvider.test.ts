@@ -7,10 +7,15 @@ import { usePlayer, type PlayerContextValue, type PlayerLifecycleState } from '.
 import { createPlayerExitPreparation } from './playerExitPreparation';
 import { PlayerProvider, type PlayerPlaybackInput } from './PlayerProvider';
 
-const state = vi.hoisted(() => ({ platform: 'ios' }));
+const state = vi.hoisted(() => ({ platform: 'ios', mac: false }));
 const contexts: { surface?: PlayerContextValue; controls?: PlayerContextValue } = {};
 
 vi.mock('@/lib/i18n', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+vi.mock('@/lib/platform', () => ({
+  get isMacCatalyst() {
+    return state.mac;
+  },
+}));
 vi.mock('react-native', () => ({
   AccessibilityInfo: {},
   Platform: {
@@ -47,7 +52,8 @@ vi.mock('./LockControls', () => ({ LockControls: () => null }));
 vi.mock('./OverlayGradients', () => ({
   BottomOverlayGradient: () => null,
   ContentOverlayScrim: () => null,
-  TopOverlayGradient: () => null,
+  TopOverlayGradient: ({ compact }: { compact: boolean }) =>
+    el('span', null, compact ? 'compact-titlebar' : 'mobile-top-gradient'),
 }));
 vi.mock('./SeekPreview', () => ({ SeekPreview: () => null }));
 vi.mock('./panels/DanmakuPanel', () => ({ DanmakuPanel: () => null }));
@@ -83,6 +89,7 @@ function render(lifecycle?: PlayerLifecycleState) {
 
 beforeEach(() => {
   state.platform = 'ios';
+  state.mac = false;
   delete contexts.surface;
   delete contexts.controls;
   vi.clearAllMocks();
@@ -104,6 +111,15 @@ it('shares playback, lifecycle, controls and panels with the surface and its sib
   expect(contexts.surface?.panels.active).toBeUndefined();
   contexts.controls?.playback.onPlayPause();
   expect(playback.onPlayPause).toHaveBeenCalledOnce();
+});
+
+it('uses a compact overlay behind the Mac window title only on Catalyst', () => {
+  expect(render()).toContain('mobile-top-gradient');
+  state.mac = true;
+  const html = render();
+  expect(html).toContain('compact-titlebar');
+  expect(html).not.toContain('mobile-top-gradient');
+  expect(html).toContain('player-controls');
 });
 
 it('hides iOS controls during accepted exit without removing their sibling surface', () => {

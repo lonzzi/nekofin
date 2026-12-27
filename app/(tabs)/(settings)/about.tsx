@@ -17,9 +17,15 @@ import { useAppUpdate } from '@/lib/contexts/AppUpdateContext';
 import { useTranslation } from '@/lib/i18n';
 import { usePerformanceMonitorActions } from '@/lib/performance/PerformanceMonitorContext';
 import { usePerformanceDiagnosticsUnlock } from '@/lib/performance/usePerformanceDiagnosticsUnlock';
+import { isMacCatalyst } from '@/lib/platform';
 import { UPDATE_SOURCES } from '@/lib/updateSources';
-import { useCallback } from 'react';
+import { useCallback, type ComponentProps } from 'react';
 import { Linking, Platform } from 'react-native';
+
+// The local Mac build has neither a mobile installer nor an OTA channel.
+function MobileUpdateSection(props: ComponentProps<typeof NativeSettingsSection>) {
+  return isMacCatalyst ? null : <NativeSettingsSection {...props} />;
+}
 
 export default function AboutScreen() {
   const { t: tr } = useTranslation();
@@ -104,7 +110,7 @@ export default function AboutScreen() {
           />
         </NativeSettingsSection>
 
-        <NativeSettingsSection title={tr('updates.title')}>
+        <MobileUpdateSection title={tr('updates.title')}>
           <NativeSettingsItem
             title={
               <SettingsActionTitle tone={busy ? 'muted' : 'accent'}>
@@ -181,9 +187,9 @@ export default function AboutScreen() {
             busy={resourceStatus === 'downloading' || resourceStatus === 'applying'}
             testID="download-resource-update"
           />
-        </NativeSettingsSection>
+        </MobileUpdateSection>
 
-        <NativeSettingsSection
+        <MobileUpdateSection
           title={tr('updates.settings')}
           footer={
             Platform.OS === 'android'
@@ -246,7 +252,7 @@ export default function AboutScreen() {
               />
             </>
           ) : null}
-        </NativeSettingsSection>
+        </MobileUpdateSection>
 
         {isUnlocked || playerLab.available ? (
           <NativeSettingsSection title={tr('diagnostics.developerDiagnostics')}>

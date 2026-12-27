@@ -38,6 +38,16 @@ describe('derivePlayerOverlayLayout', () => {
     });
   });
 
+  it.each([
+    [1920, 1080],
+    [1366, 1024],
+    [800, 1000],
+  ])('keeps Mac controls aligned to the window edges at %i x %i', (width, height) => {
+    const layout = derivePlayerOverlayLayout(width, height, true);
+    expect(layout.side).toBe(16);
+    expect(layout.maxContentWidth).toBeUndefined();
+  });
+
   it('caps the inset and content width on iPad', () => {
     expect(derivePlayerOverlayLayout(1366, 1024)).toMatchObject({
       side: 61,

@@ -1,5 +1,6 @@
 import { usePlayerGestureSettings } from '@/hooks/usePlayerGestureSettings';
 import { useTranslation } from '@/lib/i18n';
+import { isMacCatalyst } from '@/lib/platform';
 import * as Brightness from 'expo-brightness';
 import * as Haptics from 'expo-haptics';
 import { Fragment, useCallback, useEffect, useState } from 'react';
@@ -64,6 +65,8 @@ export function GestureHandler() {
   const boostActive = useSharedValue(false);
 
   useEffect(() => {
+    // Mac users control system volume and brightness outside the player.
+    if (isMacCatalyst) return;
     let mounted = true;
     void Promise.all([Brightness.getBrightnessAsync(), VolumeManager.getVolume()])
       .then(([brightness, { volume }]) => {
@@ -149,7 +152,7 @@ export function GestureHandler() {
           return;
         }
         panMode.value = 'seek';
-      } else if (isVerticalPan(x, y) && isInitialized && !isLoading) {
+      } else if (!isMacCatalyst && isVerticalPan(x, y) && isInitialized && !isLoading) {
         const mode = getVerticalGestureMode(touchStartX.value, screenWidth, {
           brightnessGestureEnabled,
           volumeGestureEnabled,

@@ -2,18 +2,36 @@ import { useTracedRouter } from '@/hooks/performance/useTracedRouter';
 import { useAppNavigation } from '@/hooks/useAppNavigation';
 import dayjs from '@/lib/dayjs';
 import { useTranslation } from '@/lib/i18n';
+import { isMacCatalyst } from '@/lib/platform';
 import { formatBitrate } from '@/lib/utils';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { requireNativeView } from 'expo';
 import * as Network from 'expo-network';
 import { useNetworkState } from 'expo-network';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View, type ViewProps } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { playerWindowAspect } from './playbackInfo';
 import { usePlayer } from './PlayerContext';
 import { PlayerGlassSurface } from './PlayerGlassSurface';
 import { useOverlayInsets } from './useOverlayInsets';
+
+const MacPlayerToolbar = isMacCatalyst
+  ? requireNativeView<
+      ViewProps & {
+        playerTitle: string;
+        videoAspect: number;
+        fitLabel: string;
+        restoreLabel: string;
+        onMouseMove: () => void;
+        backLabel: string;
+        controlsVisible: boolean;
+        onBack: () => void;
+      }
+    >('NativeLayout', 'PlayerToolbarView')
+  : null;
 
 const networkIcons: Partial<Record<Network.NetworkStateType, keyof typeof Ionicons.glyphMap>> = {
   [Network.NetworkStateType.WIFI]: 'wifi',
@@ -28,6 +46,57 @@ const networkIcons: Partial<Record<Network.NetworkStateType, keyof typeof Ionico
 };
 
 export function TopControls() {
+  const router = useTracedRouter('player-top-controls');
+  const goToDestination = useAppNavigation();
+  const { t: tr } = useTranslation();
+  const {
+    playback: { title, danmakuComments, hdrState, playbackSourceInfo, aspectRatio },
+    controls,
+  } = usePlayer();
+
+  const handleBackPress = () => {
+    if (router.canGoBack()) {
+      router.back();
+      return;
+    }
+
+    goToDestination('servers');
+  };
+
+  if (!MacPlayerToolbar) return <MobileTopControls onBack={handleBackPress} />;
+
+  const { showControls, isLocked, isPanelOpen } = controls;
+  const handleMouseMove = () => {
+    if (isLocked || isPanelOpen || controls.isDragging) return;
+    if (showControls) controls.hideControlsWithDelay();
+    else controls.setShowControls(true);
+  };
+
+  const playerTitle = [
+    title,
+    hdrState?.isHdr && (hdrState.hdrFormat === 'hlg' ? 'HLG' : 'HDR'),
+    danmakuComments.length > 0 && tr('danmaku.commentCount', { count: danmakuComments.length }),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+  return (
+    <MacPlayerToolbar
+      pointerEvents="none"
+      style={StyleSheet.absoluteFill}
+      playerTitle={playerTitle}
+      videoAspect={playerWindowAspect(aspectRatio, playbackSourceInfo)}
+      fitLabel={tr('player.fitWindow')}
+      restoreLabel={tr('player.restoreWindow')}
+      onMouseMove={handleMouseMove}
+      backLabel={tr('common.back')}
+      controlsVisible={showControls && !isLocked && !isPanelOpen}
+      onBack={handleBackPress}
+    />
+  );
+}
+
+function MobileTopControls({ onBack }: { onBack: () => void }) {
   const { t: tr } = useTranslation();
   const { side, safeSideGap, topExtra, maxContentWidth, isCompact } = useOverlayInsets();
   const insets = useSafeAreaInsets();
@@ -35,8 +104,6 @@ export function TopControls() {
     playback: { currentItem, danmakuComments, hdrState, mediaStats, title },
     controls: { fadeAnim, showControls },
   } = usePlayer();
-  const router = useTracedRouter('player-top-controls');
-  const goToDestination = useAppNavigation();
   const { type: networkType } = useNetworkState();
   const [now, setNow] = useState('');
 
@@ -52,15 +119,6 @@ export function TopControls() {
     const interval = setInterval(update, 30_000);
     return () => clearInterval(interval);
   }, []);
-
-  const handleBackPress = () => {
-    if (router.canGoBack()) {
-      router.back();
-      return;
-    }
-
-    goToDestination('servers');
-  };
 
   const hdrLabel = hdrState?.isHdr ? (hdrState.hdrFormat === 'hlg' ? 'HLG' : 'HDR') : null;
   const networkIcon = networkType ? networkIcons[networkType] : undefined;
@@ -110,7 +168,7 @@ export function TopControls() {
             accessibilityLabel={tr('common.back')}
             accessibilityRole="button"
             hitSlop={6}
-            onPress={handleBackPress}
+            onPress={onBack}
             style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}
           >
             <Ionicons name="chevron-back" size={24} color="#fff" />

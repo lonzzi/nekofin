@@ -35,6 +35,7 @@ const getAppName = () => {
 };
 
 export default ({ config: _config }: { config: ExpoConfig }): ExpoConfig => {
+  const isMac = process.env.APP_VARIANT === 'macos';
   const releaseTag = resolveBuildReleaseTag(packageJson.version, process.env.NEKOFIN_RELEASE_TAG);
   const variant = IS_DEV ? 'development' : IS_PREVIEW ? 'preview' : 'production';
   const otaURL = validateOtaURL(process.env.NEKOFIN_OTA_URL ?? updatesConfig.url);
@@ -43,27 +44,29 @@ export default ({ config: _config }: { config: ExpoConfig }): ExpoConfig => {
     slug: 'nekofin',
     version: packageJson.version,
     runtimeVersion: getBuildRuntimeVersion(process.env.NEKOFIN_NATIVE_RUNTIME),
-    updates: {
-      enabled: !IS_DEV && Boolean(otaURL),
-      ...(otaURL ? { url: otaURL } : {}),
-      checkAutomatically: 'NEVER',
-      fallbackToCacheTimeout: 0,
-      enableBsdiffPatchSupport: false,
-      codeSigningCertificate: './updates/server/ota-certificate.crt',
-      codeSigningMetadata: { keyid: 'main', alg: 'rsa-v1_5-sha256' },
-      requestHeaders: {
-        'expo-channel-name': getOtaChannel(variant, releaseTag, packageJson.version),
-      },
-    },
+    updates: isMac
+      ? { enabled: false }
+      : {
+          enabled: !IS_DEV && Boolean(otaURL),
+          ...(otaURL ? { url: otaURL } : {}),
+          checkAutomatically: 'NEVER',
+          fallbackToCacheTimeout: 0,
+          enableBsdiffPatchSupport: false,
+          codeSigningCertificate: './updates/server/ota-certificate.crt',
+          codeSigningMetadata: { keyid: 'main', alg: 'rsa-v1_5-sha256' },
+          requestHeaders: {
+            'expo-channel-name': getOtaChannel(variant, releaseTag, packageJson.version),
+          },
+        },
     orientation: 'default',
     icon: './assets/images/icon.png',
-    scheme: 'nekofin',
+    scheme: isMac ? 'nekofin-mac' : 'nekofin',
     userInterfaceStyle: 'automatic',
     ios: {
       buildNumber: resolveIosBuildNumber(process.env.NEKOFIN_IOS_BUILD_NUMBER),
       icon: './assets/images/nekofin.icon',
       supportsTablet: true,
-      bundleIdentifier: getUniqueIdentifier(),
+      bundleIdentifier: isMac ? 'com.lonzzi.nekofin.mac' : getUniqueIdentifier(),
       infoPlist: {
         LSApplicationQueriesSchemes: ['altstore', 'livecontainer'],
         UIViewControllerBasedStatusBarAppearance: true,
@@ -167,12 +170,13 @@ export default ({ config: _config }: { config: ExpoConfig }): ExpoConfig => {
         ['./assets/icons/jellyfin-icon--color-on-light.png', './assets/icons/emby.svg'],
       ],
       'expo-mpv',
+      ...(isMac ? ['./plugins/withMacCatalyst'] : []),
     ],
     experiments: {
       typedRoutes: true,
     },
     extra: {
-      appVariant: variant,
+      appVariant: isMac ? 'macos' : variant,
       ...(releaseTag ? { releaseTag } : {}),
       router: {},
       eas: {

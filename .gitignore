@@ -46,6 +46,7 @@ app-example
 *.ipa
 build*.apk
 build*.sh
+!/script/build_and_run.sh
 
 modules/*/android/build
 modules/*/android/.gradle

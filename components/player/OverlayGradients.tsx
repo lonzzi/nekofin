@@ -21,7 +21,7 @@ export function ContentOverlayScrim() {
   );
 }
 
-export function TopOverlayGradient() {
+export function TopOverlayGradient({ compact = false }: { compact?: boolean }) {
   const {
     controls: { fadeAnim },
   } = usePlayer();
@@ -34,11 +34,15 @@ export function TopOverlayGradient() {
 
   return (
     <Animated.View
-      style={[styles.topContainer, { left: 0, right: 0, top: 0 }, fadeAnimatedStyle]}
+      style={[styles.topContainer, compact && styles.compactTitlebar, fadeAnimatedStyle]}
       pointerEvents="none"
     >
       <LinearGradient
-        colors={['rgba(0,0,0,0.72)', 'rgba(0,0,0,0.24)', 'rgba(0,0,0,0.0)']}
+        colors={[
+          'rgba(0,0,0,0.72)',
+          compact ? 'rgba(0,0,0,0.44)' : 'rgba(0,0,0,0.24)',
+          'rgba(0,0,0,0.0)',
+        ]}
         start={{ x: 0.5, y: 0 }}
         end={{ x: 0.5, y: 1 }}
         style={styles.fill}
@@ -80,8 +84,14 @@ const styles = StyleSheet.create({
   },
   topContainer: {
     position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
     zIndex: 5,
     height: 100,
+  },
+  compactTitlebar: {
+    height: 72,
   },
   bottomContainer: {
     position: 'absolute',

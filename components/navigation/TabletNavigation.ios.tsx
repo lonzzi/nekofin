@@ -1,6 +1,7 @@
 import { useAppNavigation } from '@/hooks/useAppNavigation';
 import { ContentDimensionsProvider } from '@/hooks/useContentDimensions';
 import { useTranslation } from '@/lib/i18n';
+import { isMacCatalyst } from '@/lib/platform';
 import { useOuterTheme } from '@/lib/theme/OuterTheme';
 import { embeddedNavigationBar } from '@/modules/native-layout';
 import { NativeTabSidebar } from '@/modules/native-layout/NativeTabSidebar.ios';
@@ -45,7 +46,9 @@ import { useSidebarServers } from './useSidebarServers';
 
 export function TabletNavigation({ children }: PropsWithChildren) {
   if (Platform.OS !== 'ios' || !Platform.isPad) return children;
-  return Number.parseInt(Platform.Version, 10) >= 18 ? (
+  // The native tab host measures the full Catalyst window, including its sidebar.
+  // SplitNavigation gives React Native the actual width of the detail pane.
+  return !isMacCatalyst && Number.parseInt(Platform.Version, 10) >= 18 ? (
     <AdaptiveTabNavigation>{children}</AdaptiveTabNavigation>
   ) : (
     <SplitNavigation>{children}</SplitNavigation>
@@ -81,6 +84,8 @@ function SplitNavigation({ children }: PropsWithChildren) {
   const goToDestination = useAppNavigation();
   const segments = useSegments();
   const selected = tabletDestinationKey(segments);
+  // Catalyst aligns the window toolbar with the split, even under a full-screen player.
+  const playingOnMac = isMacCatalyst && segments[0] === 'player';
   const { items: servers, homeServerId, selectServer } = useSidebarServers();
   const [visibility, setVisibility] =
     useState<ComponentProps<typeof NavigationSplitView>['columnVisibility']>('all');
@@ -99,8 +104,8 @@ function SplitNavigation({ children }: PropsWithChildren) {
     <TabletSidebarContext value={sidebar}>
       <Host style={{ flex: 1 }} colorScheme={theme.colorScheme} seedColor={theme.colors.tint}>
         <NavigationSplitView
-          columnVisibility={visibility}
-          onColumnVisibilityChange={setVisibility}
+          columnVisibility={playingOnMac ? 'detailOnly' : visibility}
+          onColumnVisibilityChange={playingOnMac ? undefined : setVisibility}
           preferredCompactColumn={compactColumn}
           onPreferredCompactColumnChange={setCompactColumn}
           modifiers={[navigationSplitViewStyle('balanced')]}

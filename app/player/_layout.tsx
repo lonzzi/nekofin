@@ -2,6 +2,7 @@ import { createPlayerExitPreparation } from '@/components/player/playerExitPrepa
 import { PlayerSession, type PlayerParams } from '@/components/player/PlayerSession';
 import { usePlayerEntryVisibility } from '@/hooks/usePlayerEntryVisibility';
 import { beginNavigationTransition } from '@/lib/navigationWork';
+import { isMacCatalyst } from '@/lib/platform';
 import {
   resolveVideoOrientationLock,
   resolveVideoScreenOrientation,
@@ -34,7 +35,7 @@ export default function Layout() {
     [entry.visible, exitPreparation, pendingExit],
   );
   // iPad multitasking can keep a landscape window despite a portrait orientation mask.
-  const coordinatePortraitExit = Platform.OS === 'ios' && !Platform.isPad;
+  const coordinatePortraitExit = Platform.OS === 'ios' && !Platform.isPad && !isMacCatalyst;
   const canFinishExit =
     exitPrepared && (!coordinatePortraitExit || (portraitTransitionCompleted && width <= height));
   // Both native stacks must allow portrait before requesting the exit rotation.
@@ -76,7 +77,7 @@ export default function Layout() {
   );
 
   useEffect(() => {
-    if (Platform.OS !== 'ios' || !hasAppeared) return;
+    if (Platform.OS !== 'ios' || isMacCatalyst || !hasAppeared) return;
     // A reused native screen can keep the previous viewport even though its
     // orientation mask is already correct. Request rotation after presentation.
     // Fabric applies native screen options after the JS commit. Requesting

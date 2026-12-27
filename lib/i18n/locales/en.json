@@ -487,6 +487,8 @@
   "player.decoding.hardware": "Hardware decoding",
   "player.decoding.software": "Software decoding",
   "player.aspectFit": "Fit",
+  "player.fitWindow": "Fit Window to Video",
+  "player.restoreWindow": "Restore Window Size",
   "player.aspectRatio": "Aspect ratio",
   "player.audioTrack": "Audio track",
   "player.audioTrackByIndex": "Audio track {{index}}",

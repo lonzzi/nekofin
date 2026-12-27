@@ -1,14 +1,31 @@
 import { IconSymbol } from '@/components/ui/IconSymbol';
 import { usePlayerSeekSettings } from '@/hooks/usePlayerSeekSettings';
 import { useTranslation } from '@/lib/i18n';
+import { isMacCatalyst } from '@/lib/platform';
+import { requireNativeView } from 'expo';
 import * as Haptics from 'expo-haptics';
 import { useCallback, type ReactNode } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type NativeSyntheticEvent,
+} from 'react-native';
 
 import { usePlayer } from './PlayerContext';
 import { getNormalizedSeekPosition } from './playerControlModel';
 import { PlayerGlassSurface } from './PlayerGlassSurface';
 import { useOverlayInsets } from './useOverlayInsets';
+
+const PlayerKeyCommands = isMacCatalyst
+  ? requireNativeView<{
+      onPlayerCommand: (
+        event: NativeSyntheticEvent<{ action: 'toggle' | 'forward' | 'backward' }>,
+      ) => void;
+    }>('NativeLayout', 'PlayerKeyCommandsView')
+  : null;
 
 export function TransportControls() {
   const { t: tr } = useTranslation();
@@ -28,7 +45,15 @@ export function TransportControls() {
       onPreviousEpisode,
       onSeek,
     },
-    controls: { fadeAnim, hideControlsWithDelay, showControls },
+    controls: {
+      fadeAnim,
+      hideControlsWithDelay,
+      showControls,
+      setShowControls,
+      isLocked,
+      isPanelOpen,
+      isDragging,
+    },
   } = usePlayer();
 
   const seekBy = useCallback(
@@ -73,6 +98,16 @@ export function TransportControls() {
 
   return (
     <View pointerEvents={showControls ? 'box-none' : 'none'} style={styles.container}>
+      {PlayerKeyCommands && !isLocked && !isPanelOpen && !isDragging ? (
+        <PlayerKeyCommands
+          onPlayerCommand={({ nativeEvent: { action } }) => {
+            setShowControls(true);
+            if (action === 'toggle') handlePlayPause();
+            else if (canSeek)
+              seekBy(action === 'forward' ? forwardSeconds * 1000 : -backwardSeconds * 1000);
+          }}
+        />
+      ) : null}
       <View style={styles.cluster}>
         <PlayerGlassSurface
           contentStyle={styles.surfaceContent}

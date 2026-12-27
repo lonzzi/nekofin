@@ -487,6 +487,8 @@
   "player.decoding.hardware": "硬件解码",
   "player.decoding.software": "软件解码",
   "player.aspectFit": "自适应",
+  "player.fitWindow": "窗口适应视频",
+  "player.restoreWindow": "恢复窗口大小",
   "player.aspectRatio": "长宽比",
   "player.audioTrack": "音轨",
   "player.audioTrackByIndex": "音轨 {{index}}",

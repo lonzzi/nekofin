@@ -1,6 +1,6 @@
 import appConfig from '@/app.config';
 import type { ExpoConfig } from '@expo/config';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 const getConfig = () =>
   appConfig({
@@ -19,6 +19,21 @@ describe('app config smoke', () => {
     expect(config.scheme).toBe('nekofin');
     expect(config.ios?.bundleIdentifier).toBe('com.lonzzi.nekofin');
     expect(config.android?.package).toBe('com.lonzzi.nekofin');
+    expect(config.plugins).not.toContain('./plugins/withMacCatalyst');
+  });
+
+  it('isolates the Mac Catalyst build from the mobile install and update channel', () => {
+    vi.stubEnv('APP_VARIANT', 'macos');
+    try {
+      const config = getConfig();
+      expect(config.ios?.bundleIdentifier).toBe('com.lonzzi.nekofin.mac');
+      expect(config.scheme).toBe('nekofin-mac');
+      expect(config.extra?.appVariant).toBe('macos');
+      expect(config.updates?.enabled).toBe(false);
+      expect(config.plugins).toContain('./plugins/withMacCatalyst');
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it('keeps critical native plugins registered for prebuild', () => {

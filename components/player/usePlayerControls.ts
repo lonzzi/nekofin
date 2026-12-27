@@ -1,4 +1,5 @@
 import { useTranslation } from '@/lib/i18n';
+import { isMacCatalyst } from '@/lib/platform';
 import type { DanmakuCommentsData } from '@/services/danmaku';
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { AccessibilityInfo, Platform } from 'react-native';
@@ -30,7 +31,7 @@ export type PlayerControlsOptions = {
 export function usePlayerControls(
   playback: PlayerPlaybackState,
   lifecycle: PlayerLifecycleState,
-  { autoHideControls = true, initiallyVisible = false }: PlayerControlsOptions = {},
+  { autoHideControls = true, initiallyVisible = isMacCatalyst }: PlayerControlsOptions = {},
 ): { controls: PlayerControlsState; panels: PlayerPanelsState } {
   const { isLoading, currentItem, onEpisodeSelect, onCommentsLoaded } = playback;
   const overlaysVisible = lifecycle.entryVisible && (Platform.OS !== 'ios' || !lifecycle.isExiting);

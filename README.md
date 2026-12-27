@@ -67,7 +67,19 @@ bun run ios:dev
 
 Android 画中画需要重新构建原生安装包，不能仅通过 OTA 启用。
 
-运行检查：
+### 在 Mac 上试运行
+
+在 Apple 芯片 Mac 上安装 Xcode 27、CocoaPods、Node.js 和 Bun 后，在仓库根目录运行以下命令。
+
+```sh
+bun run macos
+```
+
+这个实验版通过 Mac Catalyst 复用 iPad 界面和 MPV 播放器。首次构建会在 `~/workspace/Codex/nekofin-macos/work` 中安装依赖并编译原生模块。成功后会自动打开 `~/workspace/Codex/nekofin-macos/nekofin.app`。以后可以直接双击应用，无需启动 Metro。源码更新后重新运行命令即可。应用使用本机临时签名，账号和设置与移动版分开保存。
+
+播放时按空格键暂停或继续，按左右方向键后退或快进，也可以用鼠标点击进度条定位。窗口模式下，点标题栏右侧的“窗口适应视频”可按画面比例调整窗口，保留完整画面。再点一次可恢复窗口大小。
+
+### 运行检查
 
 ```sh
 bun run typecheck

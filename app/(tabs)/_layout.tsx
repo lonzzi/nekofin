@@ -3,6 +3,7 @@ import { navigationDestinations } from '@/components/navigation/navigationDestin
 import { TabletNavigation } from '@/components/navigation/TabletNavigation';
 import { usesAndroidNavigationRail } from '@/lib/adaptiveLayout';
 import { useTranslation } from '@/lib/i18n';
+import { isMacCatalyst } from '@/lib/platform';
 import { useAppTheme } from '@/lib/theme';
 import { useOuterTheme } from '@/lib/theme/OuterTheme';
 import { NativeTabs } from 'expo-router/unstable-native-tabs';
@@ -20,8 +21,8 @@ export default function TabLayout() {
     <TabletNavigation>
       <FloatingTabBarInsetProvider>
         <NativeTabs
-          sidebarAdaptable={tablet ? true : undefined}
-          hidden={rail}
+          sidebarAdaptable={tablet && !isMacCatalyst ? true : undefined}
+          hidden={rail || isMacCatalyst}
           backgroundColor="transparent"
           blurEffect="systemUltraThinMaterial"
           minimizeBehavior="onScrollDown"

@@ -20,6 +20,34 @@ public class NativeLayoutModule: Module {
       }
     }
 
+    #if targetEnvironment(macCatalyst)
+    View(PlayerToolbarView.self) {
+      Events("onBack", "onMouseMove")
+      Prop("videoAspect") { (view: PlayerToolbarView, aspect: Double) in
+        view.videoAspect = aspect
+      }
+      Prop("fitLabel") { (view: PlayerToolbarView, label: String) in
+        view.fitLabel = label
+      }
+      Prop("restoreLabel") { (view: PlayerToolbarView, label: String) in
+        view.restoreLabel = label
+      }
+      Prop("playerTitle") { (view: PlayerToolbarView, title: String) in
+        view.playerTitle = title
+      }
+      Prop("backLabel") { (view: PlayerToolbarView, label: String) in
+        view.backLabel = label
+      }
+      Prop("controlsVisible") { (view: PlayerToolbarView, visible: Bool) in
+        view.controlsVisible = visible
+      }
+    }
+
+    View(PlayerKeyCommandsView.self) {
+      Events("onPlayerCommand")
+    }
+    #endif
+
     View(TabSidebarView.self) {
       Events("onServerSelected")
       Prop("servers") { (view: TabSidebarView, servers: [SidebarServer]) in
@@ -34,6 +62,37 @@ public class NativeLayoutModule: Module {
     }
   }
 }
+
+#if targetEnvironment(macCatalyst)
+/// Keep shortcuts local to the active player so text fields retain their normal bindings.
+final class PlayerKeyCommandsView: ExpoView {
+  let onPlayerCommand = EventDispatcher()
+
+  override var canBecomeFirstResponder: Bool { true }
+
+  override func didMoveToWindow() {
+    super.didMoveToWindow()
+    if window != nil { becomeFirstResponder() }
+  }
+
+  override var keyCommands: [UIKeyCommand]? {
+    [" ", UIKeyCommand.inputLeftArrow, UIKeyCommand.inputRightArrow].map {
+      let command = UIKeyCommand(input: $0, modifierFlags: [], action: #selector(handleKey(_:)))
+      command.wantsPriorityOverSystemBehavior = true
+      return command
+    }
+  }
+
+  @objc private func handleKey(_ command: UIKeyCommand) {
+    switch command.input {
+    case " ": onPlayerCommand(["action": "toggle"])
+    case UIKeyCommand.inputLeftArrow: onPlayerCommand(["action": "backward"])
+    case UIKeyCommand.inputRightArrow: onPlayerCommand(["action": "forward"])
+    default: break
+    }
+  }
+}
+#endif
 
 struct SidebarServer: Record {
   @Field var id = ""

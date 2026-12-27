@@ -1,3 +1,4 @@
+import { isMacCatalyst } from '@/lib/platform';
 import { StyleSheet, View } from 'react-native';
 
 import { BottomControls } from './BottomControls';
@@ -60,7 +61,7 @@ export function Controls() {
           style={[StyleSheet.absoluteFill, { zIndex: 10 }]}
         >
           <ContentOverlayScrim />
-          <TopOverlayGradient />
+          <TopOverlayGradient compact={isMacCatalyst} />
           <BottomOverlayGradient />
           <TopControls />
           <BottomControls />

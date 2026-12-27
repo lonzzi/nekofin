@@ -21,6 +21,7 @@ export type PlaybackSourceInfo = {
   sourceVideoBitrate?: number;
   sourceWidth?: number;
   sourceHeight?: number;
+  sourceAspectRatio?: string;
   sourceFps?: number;
   sourceCodec?: string;
   bitrateLimit?: number;
@@ -42,6 +43,7 @@ type Source = {
         BitRate?: number | null;
         Width?: number | null;
         Height?: number | null;
+        AspectRatio?: string | null;
         AverageFrameRate?: number | null;
         RealFrameRate?: number | null;
       }[]
@@ -49,6 +51,16 @@ type Source = {
 };
 const positive = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value) && value > 0;
+
+/** Prefer the display aspect for anamorphic video. Missing dimensions disable window fitting. */
+export function playerWindowAspect(mode?: string, source?: PlaybackSourceInfo): number {
+  if (mode === '16:9') return 16 / 9;
+  if (mode === '4:3') return 4 / 3;
+  const [w, h = 1] = (source?.sourceAspectRatio ?? '').split(':').map(Number);
+  if (positive(w) && positive(h) && Number.isFinite(w / h)) return w / h;
+  const { sourceWidth, sourceHeight } = source ?? {};
+  return positive(sourceWidth) && positive(sourceHeight) ? sourceWidth / sourceHeight : 0;
+}
 
 export function derivePlaybackSourceInfo(
   url: string | null | undefined,
@@ -85,6 +97,7 @@ export function derivePlaybackSourceInfo(
     sourceVideoBitrate: positive(video?.BitRate) ? video.BitRate : undefined,
     sourceWidth: positive(video?.Width) ? video.Width : undefined,
     sourceHeight: positive(video?.Height) ? video.Height : undefined,
+    sourceAspectRatio: video?.AspectRatio ?? undefined,
     sourceFps: positive(video?.AverageFrameRate)
       ? video.AverageFrameRate
       : positive(video?.RealFrameRate)
