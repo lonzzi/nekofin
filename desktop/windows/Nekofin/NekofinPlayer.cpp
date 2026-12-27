@@ -190,7 +190,7 @@ struct Video : std::enable_shared_from_this<Video> {
     }
     // A busy dispatcher can keep drawing until EOF without running its timer.
     // Sample after presenting, keeping the timer for pauses and buffering.
-    ReportIfDue();
+    Report();
   }
 
   void Tracks() {
@@ -209,9 +209,9 @@ struct Video : std::enable_shared_from_this<Video> {
     send({{"id", id}, {"tracks", std::move(items)}});
   }
 
-  void ReportIfDue() {
+  void Report(bool force = false) {
     const auto now = GetTickCount64();
-    if (now < nextReport) return;
+    if (!force && now < nextReport) return;
     nextReport = now + reportIntervalMs;
     bool changed = false;
     while (auto event = mpv_wait_event(player, 0)) {
@@ -336,7 +336,7 @@ struct Video : std::enable_shared_from_this<Video> {
       timer.Tick([weak = weak_from_this()](auto const &, auto const &) {
         if (auto v = weak.lock(); v && !v->stopped) {
           try {
-            v->ReportIfDue();
+            v->Report();
           } catch (hresult_error const &e) {
             v->Fail(e.code().value);
           }
@@ -393,7 +393,7 @@ struct Video : std::enable_shared_from_this<Video> {
     if (action == "decode") Set("hwdec", value == 2 ? "no" : value == 1 ? "d3d11va" : "auto-safe");
     if (action == "fullscreen") FullScreen(value != 0);
     TestLog("Player control " + action);
-    Report();
+    Report(true);
   }
 };
 
