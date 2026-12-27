@@ -166,7 +166,7 @@ export function HomeAccountMenu({ server: account }: { server?: MediaServerInfo 
               </AccountMenuAction>
             </AccountMenu>
           ) : null}
-          {server ? (
+          {server && Platform.OS !== 'windows' ? (
             <AccountMenu title={tr('server.connections')}>
               <AccountMenuAction
                 isOn={policy?.enabled}

@@ -5,7 +5,7 @@ import {
   type GlassEffectStyleConfig,
 } from 'expo-glass-effect';
 import { useEffect, useMemo, useState } from 'react';
-import { AccessibilityInfo, StyleSheet } from 'react-native';
+import { AccessibilityInfo, Platform, StyleSheet } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 
 import type { PlayerGlassSurfaceProps } from './PlayerGlassSurface.types';
@@ -41,6 +41,7 @@ export function PlayerGlassSurface({
   );
 
   useEffect(() => {
+    if (Platform.OS === 'windows') return;
     void AccessibilityInfo.isReduceMotionEnabled().then(setReduceMotion);
     void AccessibilityInfo.isReduceTransparencyEnabled().then(setReduceTransparency);
     const motionSubscription = AccessibilityInfo.addEventListener(
@@ -99,7 +100,8 @@ export function PlayerGlassSurface({
 const styles = StyleSheet.create({
   surface: {
     borderCurve: 'continuous',
-    borderWidth: StyleSheet.hairlineWidth,
+    // RNW draws a hairline as separate segments that overlap on rounded edges.
+    borderWidth: Platform.OS === 'windows' ? 0 : StyleSheet.hairlineWidth,
   },
   content: {
     position: 'relative',

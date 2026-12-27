@@ -1,0 +1,23 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "noEmit": true,
+    "allowJs": true,
+    "skipLibCheck": true,
+    "target": "es2022",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "resolveJsonModule": true,
+    "esModuleInterop": true,
+    "paths": {
+      "@/lib/utils": ["./src/platform.ts"],
+      "@/lib/i18n": ["./src/platform.ts"],
+      "@/*": ["../*"],
+      "@jellyfin/sdk": ["./node_modules/@jellyfin/sdk"],
+      "@jellyfin/sdk/*": ["./node_modules/@jellyfin/sdk/*"],
+      "axios": ["./node_modules/axios"]
+    }
+  },
+  "include": ["src/**/*.ts", "tests/**/*.cts"]
+}

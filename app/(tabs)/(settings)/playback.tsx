@@ -124,19 +124,21 @@ export default function PlaybackSettings() {
             value={autoPlayNext}
             onValueChange={setAutoPlayNext}
           />
-          <NativeSettingsPicker
-            title={<SettingsTitle>{tr('player.orientation')}</SettingsTitle>}
-            value={orientation}
-            options={[
-              { title: tr('player.landscape'), value: 'landscape' },
-              { title: tr('player.portrait'), value: 'portrait' },
-              { title: tr('settings.system'), value: 'auto' },
-            ]}
-            onValueChange={(v) => {
-              setOrientation(v);
-              storage.set('videoOrientation', v);
-            }}
-          />
+          {Platform.OS !== 'windows' && (
+            <NativeSettingsPicker
+              title={<SettingsTitle>{tr('player.orientation')}</SettingsTitle>}
+              value={orientation}
+              options={[
+                { title: tr('player.landscape'), value: 'landscape' },
+                { title: tr('player.portrait'), value: 'portrait' },
+                { title: tr('settings.system'), value: 'auto' },
+              ]}
+              onValueChange={(v) => {
+                setOrientation(v);
+                storage.set('videoOrientation', v);
+              }}
+            />
+          )}
           <NativeSettingsPicker
             title={<SettingsTitle>{tr('player.defaultPlaybackSpeed')}</SettingsTitle>}
             value={rate}
@@ -201,26 +203,28 @@ export default function PlaybackSettings() {
             onValueChange={(value) => setForwardSeconds(Number(value))}
           />
         </NativeSettingsSection>
-        <NativeSettingsSection title={tr('player.gestureControls')}>
-          <NativeSettingsSwitch
-            title={<SettingsTitle>{tr('player.brightnessGesture')}</SettingsTitle>}
-            subtitle={<SettingsSubtitle primary={tr('player.brightnessGestureDescription')} />}
-            value={brightnessGestureEnabled}
-            onValueChange={setBrightnessGestureEnabled}
-          />
-          <NativeSettingsSwitch
-            title={<SettingsTitle>{tr('player.volumeGesture')}</SettingsTitle>}
-            subtitle={<SettingsSubtitle primary={tr('player.volumeGestureDescription')} />}
-            value={volumeGestureEnabled}
-            onValueChange={setVolumeGestureEnabled}
-          />
-          <NativeSettingsSwitch
-            title={<SettingsTitle>{tr('player.seekGesture')}</SettingsTitle>}
-            subtitle={<SettingsSubtitle primary={tr('player.seekGestureDescription')} />}
-            value={seekGestureEnabled}
-            onValueChange={setSeekGestureEnabled}
-          />
-        </NativeSettingsSection>
+        {Platform.OS !== 'windows' && (
+          <NativeSettingsSection title={tr('player.gestureControls')}>
+            <NativeSettingsSwitch
+              title={<SettingsTitle>{tr('player.brightnessGesture')}</SettingsTitle>}
+              subtitle={<SettingsSubtitle primary={tr('player.brightnessGestureDescription')} />}
+              value={brightnessGestureEnabled}
+              onValueChange={setBrightnessGestureEnabled}
+            />
+            <NativeSettingsSwitch
+              title={<SettingsTitle>{tr('player.volumeGesture')}</SettingsTitle>}
+              subtitle={<SettingsSubtitle primary={tr('player.volumeGestureDescription')} />}
+              value={volumeGestureEnabled}
+              onValueChange={setVolumeGestureEnabled}
+            />
+            <NativeSettingsSwitch
+              title={<SettingsTitle>{tr('player.seekGesture')}</SettingsTitle>}
+              subtitle={<SettingsSubtitle primary={tr('player.seekGestureDescription')} />}
+              value={seekGestureEnabled}
+              onValueChange={setSeekGestureEnabled}
+            />
+          </NativeSettingsSection>
+        )}
         <NativeSettingsSection
           title={tr('player.segmentSkipping')}
           footer={tr('player.segmentSkippingDescription')}

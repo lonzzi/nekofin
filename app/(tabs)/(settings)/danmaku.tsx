@@ -16,7 +16,7 @@ import { defaultSettings, useDanmakuSettings } from '@/lib/contexts/DanmakuSetti
 import { useDanmakuSources } from '@/lib/contexts/DanmakuSourcesContext';
 import { useTranslation } from '@/lib/i18n';
 import { useRouter } from 'expo-router';
-import { Alert } from 'react-native';
+import { Alert, Platform } from 'react-native';
 
 export default function DanmakuSettingsScreen() {
   const { t: tr } = useTranslation();
@@ -161,8 +161,10 @@ export default function DanmakuSettingsScreen() {
             onValueChange={(value) => updateSetting('curEpOffset', value)}
             formatValue={(value) => `${value > 0 ? '+' : ''}${value.toFixed(1)}s`}
           />
-          {settings.curEpOffset !== 0 ? (
+          {/* Keep the WinUI slider mounted while the thumb crosses zero. */}
+          {Platform.OS === 'windows' || settings.curEpOffset !== 0 ? (
             <NativeSettingsItem
+              disabled={settings.curEpOffset === 0}
               title={
                 <SettingsActionTitle tone="accent">{tr('danmaku.resetOffset')}</SettingsActionTitle>
               }

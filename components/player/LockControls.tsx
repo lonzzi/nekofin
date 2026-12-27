@@ -9,12 +9,26 @@ import { useOverlayInsets } from './useOverlayInsets';
 
 export function LockControls() {
   const { t: tr } = useTranslation();
-  const {
-    controls: { lockFadeAnim, isLocked, onToggleLock, showLockControl },
-  } = usePlayer();
+  const { controls } = usePlayer();
+  const { fullScreen, isLocked } = controls;
   const { side, safeSideGap, bottomExtra } = useOverlayInsets();
   const insets = useSafeAreaInsets();
-  const visible = showLockControl;
+  // Windows uses the mobile lock button's position for its window control.
+  const visible = fullScreen ? controls.showControls : controls.showLockControl;
+  const action = fullScreen
+    ? {
+        accessibilityLabel: fullScreen.label,
+        disabled: !visible,
+        onPress: fullScreen.onToggle,
+        testID: 'player-fullscreen-button',
+      }
+    : {
+        accessibilityLabel: isLocked ? tr('player.unlockPlayer') : tr('player.lockPlayer'),
+        accessibilityHint: isLocked ? tr('player.unlockPlayerHint') : tr('player.lockPlayerHint'),
+        accessibilityState: { selected: isLocked },
+        onPress: controls.onToggleLock,
+        testID: 'player-lock-button',
+      };
 
   return (
     <View
@@ -30,22 +44,26 @@ export function LockControls() {
       ]}
     >
       <PlayerGlassSurface
-        fadeProgress={lockFadeAnim}
+        fadeProgress={fullScreen ? controls.fadeAnim : controls.lockFadeAnim}
         radius={22}
         style={styles.button}
         visible={visible}
       >
         <Pressable
-          accessibilityLabel={isLocked ? tr('player.unlockPlayer') : tr('player.lockPlayer')}
-          accessibilityHint={isLocked ? tr('player.unlockPlayerHint') : tr('player.lockPlayerHint')}
+          {...action}
           accessibilityRole="button"
-          accessibilityState={{ selected: isLocked }}
           hitSlop={6}
-          onPress={onToggleLock}
           style={({ pressed }) => [styles.button, pressed && styles.pressed]}
-          testID="player-lock-button"
         >
-          <Ionicons name={isLocked ? 'lock-closed' : 'lock-open-outline'} size={22} color="#fff" />
+          {fullScreen ? (
+            <Ionicons name={fullScreen.active ? 'contract' : 'expand'} size={20} color="#fff" />
+          ) : (
+            <Ionicons
+              name={isLocked ? 'lock-closed' : 'lock-open-outline'}
+              size={22}
+              color="#fff"
+            />
+          )}
         </Pressable>
       </PlayerGlassSurface>
     </View>

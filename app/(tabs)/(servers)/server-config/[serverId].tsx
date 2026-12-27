@@ -21,7 +21,7 @@ import { createMediaAdapterWithApi, createMediaApiFromServerInfo } from '@/servi
 import { serverUserViewsQueryOptions } from '@/services/media/queryOptions';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { Alert } from 'react-native';
+import { Alert, Platform } from 'react-native';
 
 function ServerConfigScreen() {
   const { t: tr } = useTranslation();
@@ -100,16 +100,18 @@ function ServerConfigScreen() {
             title={<SettingsTitle>{tr('server.url')}</SettingsTitle>}
             subtitle={<SettingsSubtitle primary={server.address} lines={3} />}
           />
-          <NativeSettingsItem
-            title={<SettingsTitle>{tr('server.connections')}</SettingsTitle>}
-            disclosure
-            onPress={() =>
-              router.push({
-                pathname: '/(tabs)/(servers)/server-lines/[serverId]',
-                params: { serverId: server.id },
-              })
-            }
-          />
+          {Platform.OS !== 'windows' && (
+            <NativeSettingsItem
+              title={<SettingsTitle>{tr('server.connections')}</SettingsTitle>}
+              disclosure
+              onPress={() =>
+                router.push({
+                  pathname: '/(tabs)/(servers)/server-lines/[serverId]',
+                  params: { serverId: server.id },
+                })
+              }
+            />
+          )}
           <NativeSettingsItem
             title={
               <SettingsActionTitle tone="accent">

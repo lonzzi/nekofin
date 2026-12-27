@@ -214,7 +214,7 @@ const styles = StyleSheet.create({
     columnGap: 8,
     rowGap: 4,
     justifyContent: 'space-between',
-    // Reserve room for the standalone lock button at the bottom right.
+    // Reserve one 44px corner button and an 8px gap.
     paddingRight: 52,
   },
   actionRow: {

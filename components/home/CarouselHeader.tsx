@@ -1,27 +1,19 @@
-import { HOME_CAROUSEL_IMAGE_WIDTHS } from '@/components/home/homePerformanceConfig';
-import { ItemImage } from '@/components/ItemImage';
 import { getEpisodeCardRoute, getSeriesCardRoute } from '@/components/media/cardHelpers';
-import { getSourcedMediaKey, type GetMediaItemSource } from '@/components/media/mediaSource';
-import { RetryableImage } from '@/components/RetryableImage';
-import { ThemedText } from '@/components/ThemedText';
-import { GlassCard } from '@/components/ui/GlassCard';
-import { IconSymbol } from '@/components/ui/IconSymbol';
+import type { GetMediaItemSource } from '@/components/media/mediaSource';
 import { SkeletonMediaHero } from '@/components/ui/Skeleton';
 import { useTracedRouter } from '@/hooks/performance/useTracedRouter';
-import { useContentDimensions, useLargeContentLayout } from '@/hooks/useContentDimensions';
+import { useContentDimensions } from '@/hooks/useContentDimensions';
 import { useMediaAdapter } from '@/hooks/useMediaAdapter';
 import { useMediaServers } from '@/lib/contexts/MediaServerContext';
-import { t as tr, useTranslation } from '@/lib/i18n';
+import { useTranslation } from '@/lib/i18n';
 import { useAppTheme } from '@/lib/theme';
-import { formatRating } from '@/lib/utils';
 import { rememberDetailArtwork } from '@/services/media/detailArtwork';
 import { MediaItem } from '@/services/media/types';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   cancelAnimation,
@@ -36,6 +28,20 @@ import Animated, {
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 
 import {
+  CAROUSEL_AUTO_INTERVAL_MS,
+  CarouselBackdropImage,
+  CarouselGradientScrim,
+  CarouselImageLayer,
+  CarouselOverlay,
+  getCarouselItemTitle,
+  carouselStyles as styles,
+  useCarouselArtwork,
+  useCarouselImageKeys,
+  useCarouselImageReady,
+  type CarouselImageInfo,
+  type CarouselImageStatus,
+} from './CarouselArtwork';
+import {
   CAROUSEL_FADE_MS,
   getCarouselDragOffset,
   getCarouselPresentation,
@@ -43,7 +49,6 @@ import {
   getCarouselSnapTarget,
   getMountedCarouselIndexes,
   isCarouselSlideReady,
-  type CarouselImageKeys,
 } from './carouselMotion';
 
 interface CarouselHeaderProps {
@@ -58,72 +63,10 @@ interface CarouselHeaderProps {
   withBackdrop?: boolean;
 }
 
-type CarouselImageInfo = {
-  key: string;
-  atmosphere?: {
-    blurhash?: string;
-    imageUrl?: string;
-  };
-  imageUrl?: string;
-  blurhash?: string;
-  logoImageUrl?: string;
-  serverName?: string;
-};
-
-function getCarouselItemKey(item: MediaItem, index: number) {
-  return item.id ?? `${item.type}-${item.seriesId ?? index}`;
-}
-
-function getCarouselItemTitle(item: MediaItem) {
-  return item.seriesName || item.name || tr('media.untitled');
-}
-
 function getRelativeIndex(index: number, direction: number, itemCount: number) {
   'worklet';
   if (itemCount <= 0) return 0;
   return (index + direction + itemCount) % itemCount;
-}
-
-type CarouselImageLayerProps = {
-  imageInfo?: CarouselImageInfo;
-  onImageReady: () => void;
-};
-
-function CarouselImageLayer({ imageInfo, onImageReady }: CarouselImageLayerProps) {
-  const theme = useAppTheme();
-  const large = useLargeContentLayout();
-  const mediaBackgroundColor = theme.isDark ? theme.colors.background : '#141416';
-  const imageUrl = imageInfo?.imageUrl;
-
-  if (imageUrl) {
-    return (
-      <ItemImage
-        uri={imageUrl}
-        style={[styles.carouselImage, { backgroundColor: mediaBackgroundColor }]}
-        contentFit="cover"
-        contentPosition="center"
-        allowDownscaling={!(Platform.OS === 'android' && large)}
-        cachePolicy="memory-disk"
-        priority="high"
-        placeholderBlurhash={imageInfo.blurhash}
-        recyclingKey={imageUrl}
-        onError={onImageReady}
-        onDisplay={onImageReady}
-      />
-    );
-  }
-
-  return (
-    <View
-      style={[
-        styles.carouselImage,
-        styles.carouselPlaceholder,
-        { backgroundColor: mediaBackgroundColor },
-      ]}
-    >
-      <IconSymbol name="video.fill" size={48} color="#FFFFFF" />
-    </View>
-  );
 }
 
 type CarouselMotionProps = {
@@ -166,20 +109,6 @@ function useCarouselSlidePresentation({
   });
 }
 
-type CarouselImageStatus = (key: string, ready: boolean) => void;
-
-function useCarouselImageReady(imageKey: string | undefined, setImageReady: CarouselImageStatus) {
-  useEffect(
-    () => () => {
-      if (imageKey) setImageReady(imageKey, false);
-    },
-    [imageKey, setImageReady],
-  );
-  return useCallback(() => {
-    if (imageKey) setImageReady(imageKey, true);
-  }, [imageKey, setImageReady]);
-}
-
 function CarouselSlide({
   imageInfo,
   imageKey,
@@ -219,35 +148,17 @@ function CarouselBackdropSlide({
   setImageReady: CarouselImageStatus;
 }) {
   const theme = useAppTheme();
-  const large = useLargeContentLayout();
   const presentation = useCarouselSlidePresentation(motion);
   const backdropStyle = useAnimatedStyle(() => {
     const { opacity, offset, order, textOpacity } = presentation.value;
     return { opacity: offset === 0 ? opacity : textOpacity, zIndex: order };
   });
   const markReady = useCarouselImageReady(imageKey, setImageReady);
-  const blurhash = imageInfo?.blurhash;
-  const placeholder = useMemo(() => (blurhash ? { blurhash } : undefined), [blurhash]);
   return (
     <Animated.View
       style={[StyleSheet.absoluteFill, { backgroundColor: theme.colors.background }, backdropStyle]}
     >
-      {imageInfo?.imageUrl || placeholder ? (
-        <RetryableImage
-          uri={imageInfo?.imageUrl}
-          style={StyleSheet.absoluteFill}
-          placeholder={placeholder}
-          contentFit="cover"
-          placeholderContentFit="cover"
-          blurRadius={60}
-          priority="low"
-          enforceEarlyResizing
-          allowDownscaling={!(Platform.OS === 'android' && large)}
-          cachePolicy="memory-disk"
-          onDisplay={markReady}
-          onError={markReady}
-        />
-      ) : null}
+      <CarouselBackdropImage imageInfo={imageInfo} onImageReady={markReady} />
     </Animated.View>
   );
 }
@@ -276,108 +187,6 @@ function CarouselTextSlide({
         hasPagination={motion.count > 1}
       />
     </Animated.View>
-  );
-}
-
-type CarouselOverlayProps = {
-  imageInfo?: CarouselImageInfo;
-  item: MediaItem;
-  showLogo: boolean;
-  hasPagination: boolean;
-};
-
-function CarouselBadge({ label, outlined = false }: { label: string; outlined?: boolean }) {
-  const theme = useAppTheme();
-  const isIOS = Platform.OS === 'ios';
-
-  return (
-    <GlassCard
-      colorScheme="dark"
-      fallbackBackgroundColor={outlined ? 'transparent' : 'rgba(255,255,255,0.2)'}
-      radius={isIOS ? 999 : 6}
-      style={[
-        styles.cardTag,
-        isIOS && styles.cardTagGlass,
-        !isIOS && outlined && styles.cardTagOutline,
-      ]}
-      useGlassEffect={isIOS}
-    >
-      <ThemedText style={[theme.typography.caption, styles.cardTagText]}>{label}</ThemedText>
-    </GlassCard>
-  );
-}
-
-function CarouselOverlay({ imageInfo, item, showLogo, hasPagination }: CarouselOverlayProps) {
-  const { t: tr } = useTranslation();
-  const theme = useAppTheme();
-  const title = getCarouselItemTitle(item);
-  const logoUrl = showLogo ? imageInfo?.logoImageUrl : undefined;
-  const typeLabel =
-    item.type === 'Movie' ? tr('media.movies') : item.type === 'Series' ? tr('media.series') : null;
-  const titleFallback = (
-    <ThemedText
-      style={[theme.typography.title3, styles.cardTitle]}
-      numberOfLines={1}
-      ellipsizeMode="tail"
-    >
-      {title}
-    </ThemedText>
-  );
-
-  return (
-    <View
-      pointerEvents="none"
-      style={[styles.bottomOverlay, hasPagination && styles.overlayWithPagination]}
-    >
-      <View style={styles.cardInner}>
-        <View style={styles.titleBounds}>
-          {logoUrl ? (
-            <ItemImage
-              uri={logoUrl}
-              style={styles.cardLogo}
-              contentFit="contain"
-              contentPosition="left center"
-              cachePolicy="memory-disk"
-              recyclingKey={logoUrl}
-              fallback={titleFallback}
-            />
-          ) : (
-            titleFallback
-          )}
-        </View>
-
-        <View style={styles.cardMetaRow}>
-          {!!imageInfo?.serverName && (
-            <ThemedText style={[theme.typography.footnote, styles.cardMeta]} numberOfLines={1}>
-              {imageInfo.serverName}
-            </ThemedText>
-          )}
-          {typeLabel && <CarouselBadge label={typeLabel} />}
-          {!!item.productionYear && (
-            <ThemedText style={[theme.typography.footnote, styles.cardMeta]}>
-              {item.productionYear}
-            </ThemedText>
-          )}
-          {item.communityRating != null && (
-            <ThemedText style={[theme.typography.footnote, styles.cardMeta]}>
-              ★ {formatRating(item.communityRating)}
-            </ThemedText>
-          )}
-          {!!item.officialRating && <CarouselBadge label={item.officialRating} outlined />}
-        </View>
-      </View>
-    </View>
-  );
-}
-
-function CarouselGradientScrim() {
-  return (
-    <LinearGradient
-      colors={['transparent', 'rgba(0,0,0,0.78)']}
-      locations={[0.42, 1]}
-      style={styles.gradientScrim}
-      pointerEvents="none"
-    />
   );
 }
 
@@ -420,62 +229,15 @@ export function useCarouselHeaderLayers({
   const canReveal = items.length > 1;
   const cardWidth = Math.max(width ?? viewportWidth, 1);
 
-  const carouselImageInfos = useMemo(() => {
-    return items.map((item, index) => {
-      const source = getItemSource?.(item);
-      const mediaAdapter = source?.adapter ?? currentAdapter;
-      const imageInfo = mediaAdapter.getImageInfo({
-        item,
-        opts: {
-          preferBackdrop: true,
-          preferThumb: true,
-          width: HOME_CAROUSEL_IMAGE_WIDTHS.hero,
-        },
-      });
-      const atmosphereImageInfo = mediaAdapter.getImageInfo({
-        item,
-        opts: {
-          preferBackdrop: true,
-          preferThumb: true,
-          width: HOME_CAROUSEL_IMAGE_WIDTHS.atmosphere,
-        },
-      });
-      const hasLogo = !!(
-        item.imageTags?.Logo ||
-        (item.parentLogoImageTag && item.parentLogoItemId)
-      );
-      const logoImageInfo =
-        showLogo && hasLogo
-          ? mediaAdapter.getImageInfo({
-              item,
-              opts: { preferLogo: true, width: 400 },
-            })
-          : null;
-      return {
-        key: getItemSource ? getSourcedMediaKey(item, source) : getCarouselItemKey(item, index),
-        atmosphere: {
-          blurhash: atmosphereImageInfo.blurhash ?? imageInfo.blurhash,
-          imageUrl: atmosphereImageInfo.url || imageInfo.url,
-        },
-        serverName: showServerSource ? source?.server.name : undefined,
-        imageUrl: imageInfo.url,
-        blurhash: imageInfo.blurhash,
-        logoImageUrl: logoImageInfo?.url,
-      };
-    });
-  }, [items, currentAdapter, getItemSource, showLogo, showServerSource]);
-  const itemIdentity = carouselImageInfos.map(({ key }) => key).join('|');
-  const imageKeys = useMemo<CarouselImageKeys[]>(
-    () =>
-      carouselImageInfos.map(({ key, imageUrl, atmosphere }) => ({
-        hero: imageUrl ? JSON.stringify([key, 'hero', imageUrl]) : undefined,
-        atmosphere:
-          withBackdrop && atmosphere.imageUrl
-            ? JSON.stringify([key, 'atmosphere', atmosphere.imageUrl])
-            : undefined,
-      })),
-    [carouselImageInfos, withBackdrop],
+  const carouselImageInfos = useCarouselArtwork(
+    items,
+    currentAdapter,
+    getItemSource,
+    showLogo,
+    showServerSource,
   );
+  const itemIdentity = carouselImageInfos.map(({ key }) => key).join('|');
+  const imageKeys = useCarouselImageKeys(carouselImageInfos, withBackdrop);
 
   const handleCarouselItemPress = useCallback(
     (item: MediaItem) => {
@@ -873,143 +635,3 @@ export function CarouselHeader(props: CarouselHeaderProps) {
     </View>
   );
 }
-
-const CAROUSEL_AUTO_INTERVAL_MS = 10 * 1000;
-const CAROUSEL_OVERLAY_LEFT_INSET = 24;
-const CAROUSEL_OVERLAY_RIGHT_INSET = 20;
-
-const TEXT_SHADOW = {
-  textShadowColor: 'rgba(0, 0, 0, 0.75)',
-  textShadowOffset: { width: 0, height: 1 },
-  textShadowRadius: 4,
-};
-
-const styles = StyleSheet.create({
-  container: {
-    overflow: 'hidden',
-  },
-  gestureSurface: {
-    flex: 1,
-  },
-  carouselImage: {
-    width: '100%',
-    height: '100%',
-  },
-  carouselPlaceholder: {
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  revealClip: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    overflow: 'hidden',
-    zIndex: 2,
-  },
-  revealImage: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-  },
-  overlayFrame: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    zIndex: 4,
-  },
-  gradientScrim: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    zIndex: 3,
-  },
-  bottomOverlay: {
-    position: 'absolute',
-    bottom: 0,
-    left: CAROUSEL_OVERLAY_LEFT_INSET,
-    right: CAROUSEL_OVERLAY_RIGHT_INSET,
-    paddingBottom: 16,
-    justifyContent: 'flex-end',
-  },
-  overlayWithPagination: {
-    paddingBottom: 16 + 7 + 12,
-  },
-  cardInner: {
-    gap: 8,
-  },
-  titleBounds: {
-    width: '100%',
-    minWidth: 0,
-  },
-  cardTitle: {
-    // Poster overlays always need light text, independent of Material's onPrimary color.
-    color: '#FFFFFF',
-    letterSpacing: 0,
-    minWidth: 0,
-    width: '100%',
-    flexShrink: 1,
-    ...TEXT_SHADOW,
-  },
-  cardLogo: {
-    height: 56,
-    width: '70%',
-    alignSelf: 'flex-start',
-  },
-  cardMetaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    flexWrap: 'wrap',
-    width: '100%',
-    minWidth: 0,
-  },
-  cardMeta: {
-    color: 'rgba(255,255,255,0.85)',
-    ...TEXT_SHADOW,
-  },
-  cardTag: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-  },
-  cardTagGlass: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  cardTagOutline: {
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.4)',
-  },
-  cardTagText: {
-    color: '#FFFFFF',
-    ...TEXT_SHADOW,
-  },
-  paginationOverlay: {
-    position: 'absolute',
-    bottom: 16,
-    left: CAROUSEL_OVERLAY_LEFT_INSET,
-    right: CAROUSEL_OVERLAY_RIGHT_INSET,
-    zIndex: 5,
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 6,
-  },
-  dot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-    backgroundColor: 'rgba(255,255,255,0.38)',
-  },
-  dotActive: {
-    width: 16,
-    backgroundColor: 'rgba(255,255,255,0.92)',
-  },
-});

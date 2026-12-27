@@ -13,7 +13,7 @@ import { withOuterTheme } from '@/lib/theme/OuterTheme';
 import type { MediaServerInfo } from '@/services/media/types';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Alert } from 'react-native';
+import { Alert, Platform } from 'react-native';
 
 function ServerAccountsScreen() {
   const { t: tr } = useTranslation();
@@ -92,13 +92,26 @@ function ServerAccountsScreen() {
             {accounts.map((account) => (
               <NativeSettingsSection key={account.id} title={account.username}>
                 <NativeSettingsItem
-                  title={<SettingsTitle>{tr('server.accountSettings')}</SettingsTitle>}
+                  title={
+                    <SettingsTitle>
+                      {Platform.OS === 'windows'
+                        ? tr('server.signInAgain')
+                        : tr('server.accountSettings')}
+                    </SettingsTitle>
+                  }
                   disclosure
                   onPress={() =>
-                    router.push({
-                      pathname: '/(tabs)/(servers)/server-config/[serverId]',
-                      params: { serverId: account.id },
-                    })
+                    router.push(
+                      Platform.OS === 'windows'
+                        ? {
+                            pathname: '/(tabs)/(servers)/add-server/[serverType]',
+                            params: { serverType: account.type, serverId: account.id },
+                          }
+                        : {
+                            pathname: '/(tabs)/(servers)/server-config/[serverId]',
+                            params: { serverId: account.id },
+                          },
+                    )
                   }
                 />
                 <NativeSettingsItem

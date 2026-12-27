@@ -1,0 +1,378 @@
+import Player from '@/app/player/index';
+import { PlayerContext } from '@/components/player/PlayerContext';
+import { usePlayerSeekSettings } from '@/hooks/usePlayerSeekSettings';
+import React, { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Animated,
+  DeviceEventEmitter,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import * as NativeComponentRegistry from 'react-native/Libraries/NativeComponent/NativeComponentRegistry';
+
+import { useDanmaku } from './Danmaku';
+import { episodesFor, player, prepareVideo, testServer } from './playback';
+import { useSharedValue } from './PlayerBindings';
+import { usePlayerMenu } from './PlayerMenu';
+import { Desktop, useDesktop } from './runtime';
+import { useMpvTracks } from './useMpvTracks';
+import { useEpisodeEnd, useSegmentSkipping } from './usePlaybackDefaults';
+
+const Video = NativeComponentRegistry.get('NekofinVideo', () => ({
+  uiViewClassName: 'NekofinVideo',
+  validAttributes: {},
+}));
+let sequence = 0;
+const initial = { playing: false, buffering: true, duration: 0, position: 0, rate: 1, volume: 1 };
+
+function useFade(visible) {
+  const opacity = useRef(new Animated.Value(visible ? 1 : 0)).current;
+  useEffect(() => {
+    const animation = Animated.timing(opacity, {
+      toValue: visible ? 1 : 0,
+      duration: 200,
+      useNativeDriver: false,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [visible, opacity]);
+  return { value: opacity };
+}
+
+// Keep the library and detail screen mounted below this route. Only the video
+// surface and native playback state belong to this platform.
+export function VideoPlayer({ request, session, close, changeEpisode }) {
+  const desktop = useDesktop();
+  const [id] = useState(() => ++sequence);
+  const root = useRef(null);
+  const [viewport, setViewport] = useState({ width: 0, height: 0 });
+  const [mounted, setMounted] = useState(false);
+  const [video, setVideo] = useState(null);
+  const [state, setState] = useState(initial);
+  const [episodes, setEpisodes] = useState([]);
+  const [menu, setMenu] = useState(null);
+  const [panel, setPanel] = useState(null);
+  const [notice, notify] = useState('');
+  const [aspectRatio, setAspect] = useState('fit');
+  const [decodingMode, setDecoding] = useState('auto');
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => notify(''), 3800);
+    return () => clearTimeout(timer);
+  }, [notice]);
+  const [failed, setFailed] = useState(false);
+  const [showControls, setShowControls] = useState(true);
+  const [isDragging, setIsDragging] = useState(false);
+  const [, refreshProgress] = useReducer((value) => value + 1, 0);
+  const timeout = useRef(null);
+  const currentTime = useSharedValue(0),
+    seekPreviewTime = useSharedValue(0),
+    seekPreviewStartTime = useSharedValue(0);
+  const isGestureSeekingActive = useSharedValue(false);
+  currentTime.value = state.position;
+  const dm = useDanmaku(video?.detail, currentTime, state, viewport);
+  const { backwardSeconds, forwardSeconds } = usePlayerSeekSettings();
+  const manualSeek = useRef(null);
+  const command = useCallback(
+    (action, value = 0, automatic = false) => {
+      if (action === 'seek') {
+        if (!automatic) manualSeek.current?.(value);
+        dm.seek(value);
+      }
+      player().control(id, action, value);
+    },
+    [id, dm.seek],
+  );
+  manualSeek.current = useSegmentSkipping(session, video?.detail, state, command);
+  const mpv = useMpvTracks({ id, session, video, setVideo, state, command, notify, seek: dm.seek });
+  const dismissMenu = useCallback(() => {
+    setMenu(null);
+    root.current?.focus();
+  }, []);
+  usePlayerMenu(menu, dismissMenu, notify);
+  const dismiss = () => {
+    setPanel(null);
+    root.current?.focus();
+  };
+  const panels = {
+    active: panel,
+    title: { episodes: '选集', danmaku: '弹幕设置', danmakuSearch: '查找弹幕' }[panel?.key],
+    onEpisodeSelect: (itemId) => {
+      dismiss();
+      if (itemId !== request.itemId) changeEpisode(itemId);
+    },
+    onDismiss: dismiss,
+    onSearch: () => setPanel({ key: 'danmakuSearch', back: true }),
+    canGoBack: panel?.back,
+    onBack: () => setPanel({ key: 'danmaku' }),
+    onCommentsLoaded: dm.load,
+  };
+  const episodeEnd = useEpisodeEnd(request, episodes, changeEpisode, close);
+  const clearControlsTimeout = useCallback(() => clearTimeout(timeout.current), []);
+  const hideControlsWithDelay = useCallback(() => {
+    clearControlsTimeout();
+    if (!isDragging && state.playing && !menu && !panel)
+      timeout.current = setTimeout(() => setShowControls(false), 3500);
+  }, [clearControlsTimeout, isDragging, state.playing, menu, panel]);
+  useEffect(() => {
+    hideControlsWithDelay();
+    return clearControlsTimeout;
+  }, [hideControlsWithDelay, clearControlsTimeout]);
+  const reveal = () => {
+    if (!showControls) setShowControls(true);
+    hideControlsWithDelay();
+  };
+  const toggleControlsVisibility = () => {
+    setShowControls((visible) => !visible);
+    hideControlsWithDelay();
+  };
+  const fadeAnim = useFade(showControls);
+
+  useEffect(() => {
+    if (!mounted) return;
+    let alive = true;
+    root.current?.focus();
+    const deadline = setTimeout(fail, 30000);
+    function fail() {
+      if (!alive) return;
+      alive = false;
+      clearTimeout(deadline);
+      command('close');
+      testServer?.report(0);
+      setFailed(true);
+    }
+    const listener = DeviceEventEmitter.addListener('nekofinPlayback', (event) => {
+      if (!alive || event.id !== id) return;
+      if (event.tracks) return mpv.receiveTracks(event.tracks);
+      if (event.error) return fail();
+      if (event.ended) {
+        if (request.probe) return fail();
+        episodeEnd.current();
+        return;
+      }
+      if (event.frames > 0) clearTimeout(deadline);
+      setState(event);
+      if (
+        request.probe &&
+        event.position > 2000 &&
+        event.frames > 1 &&
+        event.width &&
+        event.height
+      ) {
+        alive = false;
+        testServer?.report(4);
+        close();
+      }
+    });
+    async function start() {
+      const source = request.itemId
+        ? await prepareVideo(session, request.itemId)
+        : { title: request.title, url: '', startMs: 0 };
+      if (!alive) return;
+      setVideo(source);
+      if (source.detail?.type === 'Episode') {
+        episodesFor(session, source.detail)
+          .then((items) => {
+            if (alive) setEpisodes(items);
+          })
+          .catch(() => {});
+      }
+      await player().open(id, source.url, request.probe || request.preview ? 0 : source.startMs);
+    }
+    start().catch(fail);
+    return () => {
+      alive = false;
+      clearTimeout(deadline);
+      listener.remove();
+      command('close');
+    };
+  }, [mounted, request, session, id, command, mpv.receiveTracks]);
+
+  const bufferedProgress = useSharedValue(0);
+  bufferedProgress.value = state.duration
+    ? Math.min(1, Math.max(0, (state.bufferedProgress ?? 0) / state.duration))
+    : 0;
+  const info = useRef(null);
+  info.current =
+    state.width && state.height
+      ? {
+          width: state.width,
+          height: state.height,
+          videoCodec: state.videoCodec,
+          audioCodec: state.audioCodec,
+          videoBitrate: state.videoBitrate,
+          audioBitrate: state.audioBitrate,
+        }
+      : null;
+  const readPlaybackMediaInfo = useCallback(async () => info.current, []);
+  const index = episodes.findIndex((item) => item.id === request.itemId);
+  const onPlayPause = () => {
+    command(state.playing ? 'pause' : 'play');
+    reveal();
+  };
+  const fullScreen = {
+    active: !!state.fullScreen,
+    label: state.fullScreen ? '退出全屏' : '全屏',
+    onToggle: () => {
+      command('fullscreen', state.fullScreen ? 0 : 1);
+      reveal();
+    },
+  };
+  const onSeek = (position) => command('seek', state.duration * Math.min(1, Math.max(0, position)));
+  const onKey = (event) => {
+    const key = event.nativeEvent.key;
+    if (menu || panel) {
+      if (key === 'Escape') {
+        event.stopPropagation();
+        if (menu) dismissMenu();
+        else dismiss();
+      }
+      return;
+    }
+    if (key === 'Escape') {
+      if (state.fullScreen) command('fullscreen', 0);
+      else close();
+      return;
+    }
+    if (key === ' ' || key === 'Space' || key === 'Spacebar') onPlayPause();
+    else if (key === 'f' || key === 'F' || key === 'F11') {
+      event.stopPropagation();
+      fullScreen.onToggle();
+      return;
+    } else if (key === 'm' || key === 'M') command('mute', state.muted ? 0 : 1);
+    else if (key === 'ArrowUp' || key === 'ArrowDown')
+      command('volume', state.volume + (key === 'ArrowUp' ? 0.05 : -0.05));
+    else if (key === 'ArrowLeft' || key === 'ArrowRight')
+      command(
+        'seek',
+        state.position + (key === 'ArrowRight' ? forwardSeconds : -backwardSeconds) * 1000,
+      );
+    else return;
+    event.stopPropagation();
+    reveal();
+  };
+  const playback = {
+    ...state,
+    command,
+    currentTime,
+    currentItem: video?.detail,
+    title: video?.title,
+    playbackSourceInfo: video?.source,
+    readPlaybackMediaInfo,
+    isMovie: video?.detail?.type !== 'Episode',
+    isPlaying: state.playing,
+    isLoading: state.buffering,
+    onSeek,
+    onPlayPause,
+    episodes,
+    bufferedProgress,
+    ...mpv.playback,
+    ...dm.playback,
+    aspectRatio,
+    onAspectRatioChange: (ratio) => {
+      setAspect(ratio);
+      command('aspect', ['fit', 'fill', '16:9', '4:3'].indexOf(ratio));
+    },
+    decodingMode,
+    onDecodingModeChange: (mode) => {
+      setDecoding(mode);
+      command('decode', ['auto', 'hardware', 'software'].indexOf(mode));
+    },
+    onRateChange: (speed) => command('rate', speed),
+    onEpisodeSelect: changeEpisode,
+    hasPreviousEpisode: index > 0,
+    hasNextEpisode: index >= 0 && index + 1 < episodes.length,
+    onPreviousEpisode: () => changeEpisode(episodes[index - 1].id),
+    onNextEpisode: () => changeEpisode(episodes[index + 1].id),
+  };
+  const controls = {
+    showControls,
+    fullScreen,
+    overlaysVisible: true,
+    fadeAnim,
+    clearControlsTimeout,
+    hideControlsWithDelay,
+    isPanelOpen: !!panel,
+    openPanel: setPanel,
+    isDragging,
+    setIsDragging,
+    isGestureSeekingActive,
+    seekPreviewTime,
+    seekPreviewStartTime,
+    isLocked: false,
+    isInteractionLocked: () => false,
+    toggleControlsVisibility,
+  };
+  const context = {
+    ...desktop,
+    viewport,
+    showPlayerMenu: setMenu,
+    playerAdapter: session?.adapter,
+    refreshProgress,
+    playerInsets: { left: 0, right: 0, bottom: 0, top: state.fullScreen ? 0 : 32 },
+    router: { ...desktop.router, canGoBack: () => true, back: close },
+  };
+  return (
+    <Desktop.Provider value={context}>
+      <View
+        ref={root}
+        focusable
+        enableFocusRing={false}
+        style={styles.root}
+        onKeyDown={onKey}
+        onPointerMove={reveal}
+      >
+        <Video
+          style={StyleSheet.absoluteFill}
+          pointerEvents="none"
+          onLayout={({ nativeEvent: { layout } }) => {
+            setViewport({ width: layout.width, height: layout.height });
+            setMounted(true);
+          }}
+        />
+        {failed ? (
+          <Pressable accessibilityRole="button" style={styles.message} onPress={close}>
+            <Text style={styles.errorText}>视频无法播放，点击返回</Text>
+          </Pressable>
+        ) : (
+          <>
+            {dm.overlay}
+            {(state.buffering || mpv.busy) && (
+              <ActivityIndicator
+                pointerEvents="none"
+                style={StyleSheet.absoluteFill}
+                color="#fff"
+                size="large"
+              />
+            )}
+            <PlayerContext.Provider value={{ playback, controls, panels }}>
+              <Player />
+              {!!notice && (
+                <View pointerEvents="none" style={styles.notice}>
+                  <Text style={styles.errorText}>{notice}</Text>
+                </View>
+              )}
+            </PlayerContext.Provider>
+          </>
+        )}
+      </View>
+    </Desktop.Provider>
+  );
+}
+const styles = StyleSheet.create({
+  notice: {
+    position: 'absolute',
+    top: '20%',
+    alignSelf: 'center',
+    zIndex: 99,
+    backgroundColor: '#1d1f24ed',
+    padding: 14,
+    borderRadius: 14,
+  },
+  root: { ...StyleSheet.absoluteFill, backgroundColor: '#000', zIndex: 40 },
+  message: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  errorText: { color: 'white', fontSize: 16 },
+});
