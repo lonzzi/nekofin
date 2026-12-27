@@ -20,7 +20,7 @@ $stage = New-Item -ItemType Directory -Path (Join-Path $env:TEMP ([guid]::NewGui
 try {
     $payload = "$stage\NekoFin"
     $source = "$PSScriptRoot\windows\x64\Release"
-    New-Item -ItemType Directory -Path $payload | Out-Null
+    $payload = (New-Item -ItemType Directory -Path $payload).FullName
     Copy-Item "$source\*" $payload -Recurse -Exclude *.pdb,*.ilk,*.exp,*.obj,*.ipdb,*.lib,*.iobj,*.recipe,*.tlog,*.map
     Copy-Item "$crt\*.dll" $payload -Force
     Copy-Item "$PSScriptRoot\..\LICENSE" $payload
@@ -46,23 +46,28 @@ try {
         $setup = Start-Process "$prefix-Setup.exe" "$silent /DIR=""$installed""" -Wait -PassThru
         if ($setup.ExitCode) { throw "Setup failed ($($setup.ExitCode))" }
         try {
-            foreach ($file in Get-ChildItem $payload -Recurse -File) {
-                $name = $file.FullName.Substring($payload.Length)
-                $hash = (Get-FileHash $file.FullName).Hash
+            # Get-ChildItem expands the 8.3 username in TEMP. Compute paths
+            # relative to the resolved payload rather than slicing a string.
+            $root = (Get-Item -LiteralPath $payload).FullName
+            foreach ($file in Get-ChildItem -LiteralPath $root -Recurse -File) {
+                $name = [IO.Path]::GetRelativePath($root, $file.FullName)
+                $hash = (Get-FileHash -LiteralPath $file.FullName).Hash
                 foreach ($dir in @($installed, "$stage\Extracted\NekoFin")) {
-                    if ((Get-FileHash "$dir$name").Hash -ne $hash) { throw "Invalid package file $name" }
+                    if ((Get-FileHash -LiteralPath (Join-Path $dir $name)).Hash -ne $hash) { throw "Invalid package file $name" }
                 }
             }
             # A short, silent YUV clip exercises the installed bundle and the
             # independent D3D11 player without a server, account or codec tools.
             $clip = [IO.File]::Create("$stage\NekoFin-test.y4m")
             try {
-                $clip.Write([Text.Encoding]::ASCII.GetBytes("YUV4MPEG2 W320 H180 F24:1 Ip A1:1 C420jpeg`n"))
+                $header = [Text.Encoding]::ASCII.GetBytes("YUV4MPEG2 W320 H180 F24:1 Ip A1:1 C420jpeg`n")
+                $marker = [Text.Encoding]::ASCII.GetBytes("FRAME`n")
+                $clip.Write($header, 0, $header.Length)
                 $frame = [byte[]]::new(320 * 180 * 3 / 2)
                 for ($i = 0; $i -lt 144; $i++) {
-                    $clip.Write([Text.Encoding]::ASCII.GetBytes("FRAME`n"))
+                    $clip.Write($marker, 0, $marker.Length)
                     $frame[0] = $i
-                    $clip.Write($frame)
+                    $clip.Write($frame, 0, $frame.Length)
                 }
             } finally { $clip.Dispose() }
             $log = "$stage\playback.log"
