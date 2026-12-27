@@ -1,5 +1,7 @@
 import {
+  CodeGenerator,
   IOSConfig,
+  withAppDelegate,
   withEntitlementsPlist,
   withPodfile,
   withXcodeProject,
@@ -7,6 +9,35 @@ import {
 } from '@expo/config-plugins';
 
 const withMacCatalyst: ConfigPlugin = (config) => {
+  withAppDelegate(config, (mod) => {
+    const delegate = mod.modResults;
+    // Keep Expo's root controller and install a resizable parent for the Catalyst surface.
+    const anchor = /^class ReactNativeDelegate: ExpoReactNativeFactoryDelegate \{/m;
+    delegate.contents = CodeGenerator.mergeContents({
+      src: delegate.contents,
+      tag: 'nekofin-window-import',
+      anchor,
+      offset: 0,
+      comment: '//',
+      newSrc: `#if targetEnvironment(macCatalyst)
+internal import NativeLayout
+#endif`,
+    }).contents;
+    delegate.contents = CodeGenerator.mergeContents({
+      src: delegate.contents,
+      tag: 'nekofin-window-viewport',
+      anchor,
+      offset: 1,
+      comment: '//',
+      newSrc: `  #if targetEnvironment(macCatalyst)
+  override func setRootView(_ rootView: UIView, toRootViewController controller: UIViewController) {
+    super.setRootView(WindowViewport(surface: rootView), toRootViewController: controller)
+  }
+  #endif`,
+    }).contents;
+    return mod;
+  });
+
   withEntitlementsPlist(config, (mod) => {
     Object.assign(mod.modResults, {
       'com.apple.security.app-sandbox': true,

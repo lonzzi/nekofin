@@ -51,7 +51,7 @@ private final class LibraryToolbarView: ExpoView, NSToolbarDelegate {
     guard let bar = scene?.titlebar else { return }
     bar.titleVisibility = .hidden
     bar.separatorStyle = .none
-    bar.toolbarStyle = .unifiedCompact
+    bar.toolbarStyle = .unified
     bar.toolbar = toolbar
   }
 
@@ -63,10 +63,11 @@ private final class LibraryToolbarView: ExpoView, NSToolbarDelegate {
     // The existing avatar module provides a circular, locally cached PNG.
     if let url = URL(string: uri), url.isFileURL, let image = UIImage(contentsOfFile: url.path),
       let bitmap = image.cgImage {
-      account.image = UIImage(cgImage: bitmap, scale: CGFloat(bitmap.width) / 24, orientation: .up)
+      account.image = UIImage(cgImage: bitmap, scale: CGFloat(bitmap.width) / 30, orientation: .up)
         .withRenderingMode(.alwaysOriginal)
     } else {
-      account.image = UIImage(systemName: "person.crop.circle")
+      let symbol = UIImage.SymbolConfiguration(pointSize: 26)
+      account.image = UIImage(systemName: "person.crop.circle", withConfiguration: symbol)
     }
   }
 
