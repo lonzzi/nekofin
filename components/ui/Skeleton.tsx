@@ -1,3 +1,4 @@
+import type { HomeRailType } from '@/components/home/homePerformanceConfig';
 import { useAppTheme } from '@/lib/theme';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useState } from 'react';
@@ -228,55 +229,28 @@ export function SkeletonMediaHero() {
   );
 }
 
-export function SkeletonCard({
-  type,
-  width: cardWidth,
-}: {
-  type: 'episode' | 'series';
-  width: number;
-}) {
+export function SkeletonCard({ type, width }: { type: HomeRailType; width: number }) {
   const theme = useAppTheme();
   const aspectRatio =
-    type === 'episode'
-      ? theme.layout.mediaRail.backdropAspectRatio
-      : theme.layout.mediaRail.posterAspectRatio;
+    type === 'series'
+      ? theme.layout.mediaRail.posterAspectRatio
+      : theme.layout.mediaRail.backdropAspectRatio;
+  const library = type === 'userView';
 
   return (
-    <View style={[styles.card, { width: cardWidth }]}>
-      <ShadowedGlassCard radius={theme.radius.md} surface="transparent">
-        <Skeleton width="100%" height={cardWidth / aspectRatio} borderRadius={theme.radius.md} />
-        <View style={styles.cardCopySkeleton}>
+    <View style={{ width }}>
+      <ShadowedGlassCard radius={library ? theme.radius.lg : theme.radius.md} surface="transparent">
+        <Skeleton width="100%" height={width / aspectRatio} borderRadius={theme.radius.md} />
+        <View style={[styles.cardCopySkeleton, library && styles.libraryCopy]}>
+          {!library && (
+            <Skeleton
+              width="85%"
+              height={theme.typography.body.lineHeight}
+              borderRadius={theme.radius.xs}
+            />
+          )}
           <Skeleton
-            width="85%"
-            height={theme.typography.body.lineHeight}
-            borderRadius={theme.radius.xs}
-          />
-          <Skeleton
-            width="60%"
-            height={theme.typography.footnote.lineHeight}
-            borderRadius={theme.radius.xs}
-          />
-        </View>
-      </ShadowedGlassCard>
-    </View>
-  );
-}
-
-export function SkeletonUserViewCard() {
-  const theme = useAppTheme();
-  const cardWidth = 200;
-
-  return (
-    <View style={styles.userViewCard}>
-      <ShadowedGlassCard radius={theme.radius.lg} surface="transparent">
-        <Skeleton
-          width={cardWidth}
-          height={cardWidth / theme.layout.mediaRail.backdropAspectRatio}
-          borderRadius={theme.radius.md}
-        />
-        <View style={styles.userViewInfo}>
-          <Skeleton
-            width="80%"
+            width={library ? '80%' : '60%'}
             height={theme.typography.footnote.lineHeight}
             borderRadius={theme.radius.xs}
           />
@@ -471,23 +445,13 @@ const styles = StyleSheet.create({
     gap: 6,
     marginTop: 4,
   },
-  card: {
-    backgroundColor: 'transparent',
-  },
   cardCopySkeleton: {
     paddingHorizontal: 10,
     paddingTop: 8,
     paddingBottom: 10,
     gap: 2,
   },
-  userViewCard: {
-    width: 200,
-    backgroundColor: 'transparent',
-  },
-  userViewInfo: {
-    paddingHorizontal: 10,
-    paddingTop: 8,
-    paddingBottom: 10,
+  libraryCopy: {
     alignItems: 'center',
   },
   sectionHeader: {

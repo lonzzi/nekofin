@@ -1,23 +1,21 @@
 import { getMediaRailListConfig } from '@/components/media/railPerformanceConfig';
+import { layout } from '@/lib/theme/tokens';
 
 const HOME_RAIL_CARD_WIDTHS = {
-  episode: 220,
-  series: 120,
-  userView: 200,
-} as const;
+  episode: layout.mediaRail.episodeCardWidth,
+  series: layout.mediaRail.posterCardWidth,
+  userView: layout.mediaRail.userViewCardWidth,
+};
+
+// Keep the desktop episode card at 256 and scale the other rails with it.
+const DESKTOP_CARD_SCALE = 256 / HOME_RAIL_CARD_WIDTHS.episode;
 
 export type HomeRailType = keyof typeof HOME_RAIL_CARD_WIDTHS;
 
-export function getHomeRailCardWidth(type: HomeRailType, desktop: boolean) {
-  return desktop && type === 'episode' ? 256 : HOME_RAIL_CARD_WIDTHS[type];
-}
-
-export function getHomeRailListConfig({
+export function getHomeRailLayout({
   desktop = false,
-  gap,
-  horizontalPadding,
   type,
-  viewportWidth,
+  ...viewport
 }: {
   desktop?: boolean;
   gap: number;
@@ -25,12 +23,12 @@ export function getHomeRailListConfig({
   type: HomeRailType;
   viewportWidth: number;
 }) {
-  return getMediaRailListConfig({
-    gap,
-    horizontalPadding,
-    cardWidth: getHomeRailCardWidth(type, desktop),
-    viewportWidth,
-  });
+  const scale = desktop ? DESKTOP_CARD_SCALE : 1;
+  const cardWidth = Math.round(HOME_RAIL_CARD_WIDTHS[type] * scale);
+  return {
+    cardWidth,
+    listProps: getMediaRailListConfig({ ...viewport, cardWidth }),
+  };
 }
 
 export const HOME_CAROUSEL_IMAGE_WIDTHS = {

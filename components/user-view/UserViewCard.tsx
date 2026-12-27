@@ -15,26 +15,27 @@ import { ShadowedGlassCard } from '../ui/GlassCard';
 
 export const UserViewCard = React.memo(function UserViewCard({
   item,
-  title,
+  width,
   source,
   showServerSource = true,
 }: {
   item: MediaItem;
-  title: string;
+  width: number;
   source?: MediaItemSource;
   showServerSource?: boolean;
 }) {
   const { t: tr } = useTranslation();
   const router = useTracedRouter('user-view-card');
   const theme = useAppTheme();
+  const title = item.name || tr('media.untitled');
 
   const currentAdapter = useMediaAdapter();
   const mediaAdapter = source?.adapter ?? currentAdapter;
   const { currentServer, setCurrentServer } = useMediaServers();
 
   const imageInfo = useMemo(
-    () => mediaAdapter.getImageInfo({ item, opts: { width: 400 } }),
-    [mediaAdapter, item],
+    () => mediaAdapter.getImageInfo({ item, opts: { width: width * 2 } }),
+    [mediaAdapter, item, width],
   );
 
   const handlePress = useCallback(() => {
@@ -57,7 +58,7 @@ export const UserViewCard = React.memo(function UserViewCard({
         value: source ? `${source.server.name} ` : '',
         title: title,
       })}
-      style={styles.userViewCard}
+      style={{ width }}
       onPress={handlePress}
     >
       <ShadowedGlassCard radius={14} surface="transparent">
@@ -89,9 +90,6 @@ export const UserViewCard = React.memo(function UserViewCard({
 });
 
 const styles = StyleSheet.create({
-  userViewCard: {
-    width: 200,
-  },
   userViewInfo: {
     paddingHorizontal: 10,
     paddingTop: 8,

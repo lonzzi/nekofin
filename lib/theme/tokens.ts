@@ -52,6 +52,7 @@ export const layout = {
   },
   mediaRail: {
     episodeCardWidth: 220,
+    userViewCardWidth: 200,
     posterCardWidth: 120,
     personCardWidth: 120,
     posterAspectRatio: 2 / 3,

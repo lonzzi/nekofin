@@ -1,12 +1,11 @@
 import { useCarouselHeaderLayers } from '@/components/home/CarouselHeader';
 import { HomeAtmosphereScrollView } from '@/components/home/HomeAtmosphereScrollView';
 import { getCarouselHeight } from '@/components/home/homePerformanceConfig';
+import { HomeRail } from '@/components/home/HomeRail';
 import type { GetMediaItemSource } from '@/components/media/mediaSource';
-import { Section } from '@/components/media/Section';
 import { nativeStatusBarOptions } from '@/components/navigation/nativeStackConfig';
 import PageScrollView from '@/components/PageScrollView';
 import { SafeAreaRefreshControl } from '@/components/ui/SafeAreaRefreshControl';
-import { UserViewSection } from '@/components/user-view/UserViewSection';
 import { useContentDimensions, useLargeContentLayout } from '@/hooks/useContentDimensions';
 import type { HomeSectionWithStatus } from '@/hooks/useHomeSections';
 import { isMacCatalyst } from '@/lib/platform';
@@ -115,33 +114,18 @@ export function MediaHomeContent({
       style={{ position: 'relative', gap: theme.spacing.lg, marginTop: theme.spacing.md }}
     >
       {notice}
-      {sections.map((section) => {
-        if (section.type === 'userview') {
-          return (
-            <UserViewSection
-              key={section.key}
-              title={section.title}
-              userView={section.items}
-              isLoading={section.isLoading}
-              getItemSource={getItemSource}
-              showServerSource={showServerSource}
-            />
-          );
-        }
-        if (!section.isLoading && section.items.length === 0) return null;
-        return (
-          <Section
-            key={section.key}
-            title={section.title}
-            onViewAll={section.onViewAll}
-            items={section.items}
-            isLoading={section.isLoading}
-            type={section.type === 'latest' ? 'series' : 'episode'}
-            getItemSource={getItemSource}
-            showServerSource={showServerSource}
-          />
-        );
-      })}
+      {sections.map((section) => (
+        <HomeRail
+          key={section.key}
+          title={section.title}
+          onViewAll={section.onViewAll}
+          items={section.items}
+          isLoading={section.isLoading}
+          type={section.type}
+          getItemSource={getItemSource}
+          showServerSource={showServerSource}
+        />
+      ))}
     </View>
   );
 
