@@ -1,5 +1,6 @@
 import { useCarouselHeaderLayers } from '@/components/home/CarouselHeader';
 import { HomeAtmosphereScrollView } from '@/components/home/HomeAtmosphereScrollView';
+import { getCarouselHeight } from '@/components/home/homePerformanceConfig';
 import type { GetMediaItemSource } from '@/components/media/mediaSource';
 import { Section } from '@/components/media/Section';
 import { nativeStatusBarOptions } from '@/components/navigation/nativeStackConfig';
@@ -8,6 +9,7 @@ import { SafeAreaRefreshControl } from '@/components/ui/SafeAreaRefreshControl';
 import { UserViewSection } from '@/components/user-view/UserViewSection';
 import { useContentDimensions, useLargeContentLayout } from '@/hooks/useContentDimensions';
 import type { HomeSectionWithStatus } from '@/hooks/useHomeSections';
+import { isMacCatalyst } from '@/lib/platform';
 import { useAppTheme, useMediaHeroHeight } from '@/lib/theme';
 import type { MediaItem } from '@/services/media/types';
 import { Stack } from 'expo-router';
@@ -39,20 +41,20 @@ function CarouselScrollView({
   const theme = useAppTheme();
   const phoneCarouselHeight = useMediaHeroHeight();
   const window = useContentDimensions();
-  const tablet = useLargeContentLayout();
+  const largeLayout = useLargeContentLayout() || isMacCatalyst;
   const [viewportHeight, setViewportHeight] = useState(window.height);
   const measureViewport = useCallback(({ nativeEvent: { layout } }: LayoutChangeEvent) => {
     setViewportHeight(layout.height);
   }, []);
-  const carouselHeight = tablet
-    ? Math.round(Math.min(400, Math.max(220, window.width * 0.45), viewportHeight * 0.48))
+  const carouselHeight = largeLayout
+    ? getCarouselHeight(window.width, viewportHeight, isMacCatalyst)
     : phoneCarouselHeight;
   const isFocused = useIsFocused();
   const { backgroundImageInfo, backgroundLayers, headerImage, headerOverlay } =
     useCarouselHeaderLayers({
       items: carouselItems,
       height: carouselHeight,
-      width: tablet ? window.width : undefined,
+      width: largeLayout ? window.width : undefined,
       isFocused,
       isLoading: isCarouselLoading,
       showLogo: true,
@@ -63,7 +65,7 @@ function CarouselScrollView({
 
   return (
     <HomeAtmosphereScrollView
-      onLayout={tablet ? measureViewport : undefined}
+      onLayout={largeLayout ? measureViewport : undefined}
       backgroundColor={theme.colors.background}
       contentStyle={{ gap: theme.spacing.xs, paddingBottom: theme.spacing.lg }}
       headerFadeMode="mask"

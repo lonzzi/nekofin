@@ -159,4 +159,57 @@ final class PlayerToolbarView: ExpoView {
     if controlsVisible { onBack([:]) }
   }
 }
+
+/// Use the window's real full-screen state, including changes made via the green
+/// window button or the system menu. The video aspect ratio is independent.
+final class PlayerFullScreenButton: ExpoView {
+  private let button = UIButton(type: .system)
+  var enterLabel = "" { didSet { updateButton() } }
+  var exitLabel = "" { didSet { updateButton() } }
+
+  required init(appContext: AppContext? = nil) {
+    super.init(appContext: appContext)
+    button.tintColor = .white
+    button.accessibilityIdentifier = "player-fullscreen-button"
+    button.setPreferredSymbolConfiguration(.init(pointSize: 21, weight: .medium), forImageIn: .normal)
+    button.addTarget(self, action: #selector(toggle), for: .primaryActionTriggered)
+    addSubview(button)
+  }
+
+  override func layoutSubviews() {
+    super.layoutSubviews()
+    button.frame = bounds
+  }
+
+  override func didMoveToWindow() {
+    super.didMoveToWindow()
+    let center = NotificationCenter.default
+    for name in ["NSWindowDidEnterFullScreenNotification", "NSWindowDidExitFullScreenNotification"] {
+      center.removeObserver(self, name: .init(name), object: nil)
+      if window != nil {
+        center.addObserver(self, selector: #selector(updateButton), name: .init(name), object: nil)
+      }
+    }
+    updateButton()
+  }
+
+  @objc private func updateButton() {
+    let full = window?.windowScene?.isFullScreen == true
+    let name = full ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right"
+    button.setImage(UIImage(systemName: name), for: .normal)
+    button.accessibilityLabel = full ? exitLabel : enterLabel
+  }
+
+  @objc private func toggle() {
+    guard let window, window.isKeyWindow else { return }
+    let action = NSSelectorFromString("toggleFullScreen:")
+
+    // Catalyst exposes the scene's status but only AppKit owns the window action.
+    guard let appClass = NSClassFromString("NSApplication") as? NSObject.Type,
+          let app = appClass.perform(NSSelectorFromString("sharedApplication"))?.takeUnretainedValue() as? NSObject,
+          let target = app.perform(NSSelectorFromString("keyWindow"))?.takeUnretainedValue() as? NSObject,
+          target.responds(to: action) else { return }
+    target.perform(action, with: nil)
+  }
+}
 #endif

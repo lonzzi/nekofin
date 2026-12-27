@@ -228,12 +228,14 @@ export function SkeletonMediaHero() {
   );
 }
 
-export function SkeletonCard({ type = 'episode' }: { type?: 'episode' | 'series' }) {
+export function SkeletonCard({
+  type,
+  width: cardWidth,
+}: {
+  type: 'episode' | 'series';
+  width: number;
+}) {
   const theme = useAppTheme();
-  const cardWidth =
-    type === 'episode'
-      ? theme.layout.mediaRail.episodeCardWidth
-      : theme.layout.mediaRail.posterCardWidth;
   const aspectRatio =
     type === 'episode'
       ? theme.layout.mediaRail.backdropAspectRatio

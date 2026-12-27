@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { getHomeRailListConfig, HOME_CAROUSEL_IMAGE_WIDTHS } from './homePerformanceConfig';
+import {
+  getCarouselHeight,
+  getHomeRailCardWidth,
+  getHomeRailListConfig,
+  HOME_CAROUSEL_IMAGE_WIDTHS,
+} from './homePerformanceConfig';
 
 describe('home performance configuration', () => {
   it('renders the visible phone items plus one while keeping a small window', () => {
@@ -44,6 +49,16 @@ describe('home performance configuration', () => {
     }
   });
 
+  it('sizes desktop episode batches to the larger thumbnails without changing other cards', () => {
+    expect(getHomeRailCardWidth('episode', true)).toBe(256);
+    expect(getHomeRailCardWidth('episode', false)).toBe(220);
+    expect(getHomeRailCardWidth('series', true)).toBe(getHomeRailCardWidth('series', false));
+    const viewport = { gap: 16, horizontalPadding: 20, viewportWidth: 1024 };
+    expect(
+      getHomeRailListConfig({ ...viewport, type: 'episode', desktop: true }).initialNumToRender,
+    ).toBe(5);
+  });
+
   it('falls back to one item before a valid viewport is available', () => {
     expect(
       getHomeRailListConfig({
@@ -57,6 +72,15 @@ describe('home performance configuration', () => {
       maxToRenderPerBatch: 1,
       windowSize: 3,
     });
+  });
+
+  it('uses the taller desktop carousel within the pane and window bounds', () => {
+    expect(getCarouselHeight(1400, 1000, true)).toBe(480);
+    expect(getCarouselHeight(800, 1000, true)).toBe(400);
+    expect(getCarouselHeight(1400, 600, true)).toBe(330);
+    expect(getCarouselHeight(420, 700, true)).toBe(248);
+    expect(getCarouselHeight(1400, 1000, false)).toBe(400);
+    expect(getCarouselHeight(800, 600, false)).toBe(288);
   });
 
   it('uses a small atmosphere texture while preserving hero image detail', () => {

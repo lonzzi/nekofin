@@ -3,12 +3,45 @@ import { describe, expect, it } from 'vitest';
 import {
   canSeekPlayback,
   derivePlayerActionButtons,
+  derivePlayerSurfaceAction,
   deriveTransportActions,
   getNormalizedSeekPosition,
   PLAYER_SEEK_INTERVAL_MS,
 } from './playerControlModel';
 
 describe('player control model', () => {
+  it('toggles desktop playback on one click even while the controls are hidden', () => {
+    const desktop = { desktop: true, isLocked: false, showControls: false, showLockControl: false };
+    expect(derivePlayerSurfaceAction({ ...desktop, isPlaying: true })).toEqual({
+      key: 'playPause',
+      label: 'player.pause',
+    });
+    expect(derivePlayerSurfaceAction({ ...desktop, isPlaying: false, showControls: true })).toEqual(
+      {
+        key: 'playPause',
+        label: 'player.play',
+      },
+    );
+  });
+
+  it('keeps mobile single taps for controls and the unlock button', () => {
+    const mobile = {
+      desktop: false,
+      isPlaying: true,
+      isLocked: false,
+      showControls: false,
+      showLockControl: false,
+    };
+    expect(derivePlayerSurfaceAction(mobile)).toEqual({
+      key: 'toggleControls',
+      label: 'player.showControls',
+    });
+    expect(derivePlayerSurfaceAction({ ...mobile, isLocked: true })).toEqual({
+      key: 'toggleControls',
+      label: 'player.showUnlockButton',
+    });
+  });
+
   it.each([0, -1, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(
     'disables seeking with invalid duration %s even after the player is ready',
     (durationMs) => {

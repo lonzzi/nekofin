@@ -39,7 +39,10 @@ struct PlayerInspector: ExpoSwiftUI.View {
           .environment(\.horizontalSizeClass, .regular)
           .frame(width: proxy.size.width)
           .frame(width: width, alignment: .trailing)
-          .clipped()
+          // Leave the window's draggable title bar above the inspector. The
+          // system removes its safe area when the window enters full screen.
+          .clipShape(.rect(topLeadingRadius: proxy.safeAreaInsets.top > 0 ? 18 : 0))
+          .padding(.top, -min(10, proxy.safeAreaInsets.top))
           .contentShape(Rectangle())
           .offset(x: props.isPresented ? 0 : width)
           .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: props.isPresented)
@@ -54,7 +57,6 @@ struct PlayerInspector: ExpoSwiftUI.View {
           .accessibilityHidden(!props.isPresented)
           .allowsHitTesting(props.isPresented)
       }
-      .ignoresSafeArea(.container)
     } else {
       Color.clear
     }
@@ -108,13 +110,14 @@ final class LibraryToolbarView: ExpoView {
   }
 
   func setAvatar(_ uri: String) {
-    // The existing avatar module provides a circular, locally cached PNG.
+    // A 24 pt image plus the menu item's horizontal padding matches the
+    // native toolbar button height. Larger images stretch it into a capsule.
     if let url = URL(string: uri), url.isFileURL, let image = UIImage(contentsOfFile: url.path),
       let bitmap = image.cgImage {
-      account.image = UIImage(cgImage: bitmap, scale: CGFloat(bitmap.width) / 30, orientation: .up)
+      account.image = UIImage(cgImage: bitmap, scale: CGFloat(bitmap.width) / 24, orientation: .up)
         .withRenderingMode(.alwaysOriginal)
     } else {
-      let symbol = UIImage.SymbolConfiguration(pointSize: 26)
+      let symbol = UIImage.SymbolConfiguration(pointSize: 21)
       account.image = UIImage(systemName: "person.crop.circle", withConfiguration: symbol)
     }
   }
@@ -209,6 +212,15 @@ public class NativeLayoutModule: Module {
       }
       Prop("controlsVisible") { (view: PlayerToolbarView, visible: Bool) in
         view.controlsVisible = visible
+      }
+    }
+
+    View(PlayerFullScreenButton.self) {
+      Prop("enterLabel") { (view: PlayerFullScreenButton, label: String) in
+        view.enterLabel = label
+      }
+      Prop("exitLabel") { (view: PlayerFullScreenButton, label: String) in
+        view.exitLabel = label
       }
     }
 

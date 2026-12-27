@@ -20,6 +20,7 @@ import {
 } from './gestureMath';
 import { GestureValuePreview } from './GestureValuePreview';
 import { usePlayer } from './PlayerContext';
+import { derivePlayerSurfaceAction } from './playerControlModel';
 
 type PanMode = VerticalGestureMode | 'seek';
 
@@ -30,7 +31,16 @@ const selectionFeedback = () => {
 export function GestureHandler() {
   const { t: tr } = useTranslation();
   const {
-    playback: { canSeek, duration, currentTime, onSeek, onPlayPause, onRateChange, isLoading },
+    playback: {
+      isPlaying,
+      canSeek,
+      duration,
+      currentTime,
+      onSeek,
+      onPlayPause,
+      onRateChange,
+      isLoading,
+    },
     controls: {
       showControls,
       showLockControl,
@@ -242,13 +252,22 @@ export function GestureHandler() {
     .onEnd((_event, success) => {
       if (success) scheduleOnRN(handlePlayPause);
     });
+  const surface = derivePlayerSurfaceAction({
+    desktop: isMacCatalyst,
+    isPlaying,
+    isLocked,
+    showControls,
+    showLockControl,
+  });
+  const singleTapPlayback = surface.key === 'playPause';
+  const handleTap = singleTapPlayback ? handlePlayPause : toggleControlsVisibility;
   const tapGesture = Gesture.Tap()
     .enabled(!isPanelOpen && !isDragging)
     .maxDuration(280)
     .maxDeltaX(16)
     .maxDeltaY(16)
     .onEnd((_event, success) => {
-      if (success) scheduleOnRN(toggleControlsVisibility);
+      if (success) scheduleOnRN(handleTap);
     });
   const longPressGesture = Gesture.LongPress()
     .enabled(!isLocked && !isPanelOpen && !isLoading && !isDragging)
@@ -268,7 +287,8 @@ export function GestureHandler() {
   const composed = Gesture.Race(
     longPressGesture,
     panGesture,
-    Gesture.Exclusive(doubleTapGesture, tapGesture),
+    // Mouse clicks should not wait for the phone double-tap recognizer.
+    singleTapPlayback ? tapGesture : Gesture.Exclusive(doubleTapGesture, tapGesture),
   );
 
   return (
@@ -285,17 +305,9 @@ export function GestureHandler() {
         <Animated.View
           accessible
           accessibilityRole="button"
-          accessibilityLabel={tr(
-            isLocked
-              ? showLockControl
-                ? 'player.hideUnlockButton'
-                : 'player.showUnlockButton'
-              : showControls
-                ? 'player.hideControls'
-                : 'player.showControls',
-          )}
-          onAccessibilityTap={toggleControlsVisibility}
-          testID="player-controls-toggle"
+          accessibilityLabel={tr(surface.label)}
+          onAccessibilityTap={handleTap}
+          testID={singleTapPlayback ? 'player-surface-play-pause' : 'player-controls-toggle'}
           style={styles.touchOverlay}
         />
       </GestureDetector>

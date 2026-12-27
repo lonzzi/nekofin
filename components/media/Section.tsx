@@ -1,6 +1,10 @@
-import { getHomeRailListConfig } from '@/components/home/homePerformanceConfig';
+import {
+  getHomeRailCardWidth,
+  getHomeRailListConfig,
+} from '@/components/home/homePerformanceConfig';
 import { useContentDimensions } from '@/hooks/useContentDimensions';
 import { useTranslation } from '@/lib/i18n';
+import { isMacCatalyst } from '@/lib/platform';
 import { useAppTheme } from '@/lib/theme';
 import { MediaItem } from '@/services/media/types';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -35,6 +39,7 @@ export const Section = React.memo(function Section({
   const listPerformanceConfig = useMemo(
     () =>
       getHomeRailListConfig({
+        desktop: isMacCatalyst,
         gap: theme.spacing.md,
         horizontalPadding: theme.spacing.page,
         type,
@@ -67,7 +72,10 @@ export const Section = React.memo(function Section({
     [getItemSource, showServerSource],
   );
 
-  const renderSkeletonItem = useCallback(() => <SkeletonCard type={type} />, [type]);
+  const renderSkeletonItem = useCallback(
+    () => <SkeletonCard type={type} width={getHomeRailCardWidth(type, isMacCatalyst)} />,
+    [type],
+  );
 
   const renderItem = type === 'episode' ? renderEpisodeItem : renderSeriesItem;
   const listContent = isLoading ? (
@@ -154,7 +162,7 @@ export const Section = React.memo(function Section({
   );
 });
 
-const episodeCardStyle = { width: 220 };
+const episodeCardStyle = { width: getHomeRailCardWidth('episode', isMacCatalyst) };
 const skeletonKeyExtractor = (_: unknown, index: number) => `skeleton-${index}`;
 const itemKeyExtractor = (item: MediaItem) => item.id!;
 const styles = StyleSheet.create({

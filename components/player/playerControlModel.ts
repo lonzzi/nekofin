@@ -1,6 +1,8 @@
 import { t as tr } from '@/lib/i18n';
 import { DEFAULT_PLAYER_SEEK_SECONDS, parsePlayerSeekSeconds } from '@/lib/playerSeekSettings';
 
+import type { PlayerControlsState } from './playerControlsState';
+
 export const PLAYER_SEEK_INTERVAL_MS = DEFAULT_PLAYER_SEEK_SECONDS * 1000;
 
 export type PlayerTransportActionKey =
@@ -56,6 +58,27 @@ export function canSeekPlayback({
   isPlayerReady: boolean;
 }): boolean {
   return isPlayerReady && Number.isFinite(durationMs) && durationMs > 0;
+}
+
+export function derivePlayerSurfaceAction({
+  desktop,
+  isPlaying,
+  isLocked,
+  showControls,
+  showLockControl,
+}: PlayerControlsState & { desktop: boolean; isPlaying: boolean }) {
+  if (desktop) {
+    return { key: 'playPause', label: isPlaying ? 'player.pause' : 'player.play' } as const;
+  }
+
+  const label = isLocked
+    ? showLockControl
+      ? 'player.hideUnlockButton'
+      : 'player.showUnlockButton'
+    : showControls
+      ? 'player.hideControls'
+      : 'player.showControls';
+  return { key: 'toggleControls', label } as const;
 }
 
 export function deriveTransportActions({

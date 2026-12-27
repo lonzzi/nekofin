@@ -11,6 +11,7 @@ import { useMediaActions } from '@/hooks/useMediaActions';
 import { useMediaAdapter } from '@/hooks/useMediaAdapter';
 import { useMediaServers } from '@/lib/contexts/MediaServerContext';
 import { useTranslation } from '@/lib/i18n';
+import { isMacCatalyst } from '@/lib/platform';
 import { useAppTheme } from '@/lib/theme';
 import { ImageUrlInfo } from '@/lib/utils/image';
 import { rememberDetailArtwork } from '@/services/media/detailArtwork';
@@ -52,6 +53,8 @@ import type { MediaItemSource } from './mediaSource';
 import { ServerSourceLabel } from './ServerSourceLabel';
 
 export { getSubtitle } from './cardHelpers';
+
+const playButtonSize = isMacCatalyst ? 56 : 48;
 
 const CARD_CONTEXT_MENU_IOS_PROPS = {
   shouldPreventLongPressGestureFromPropagating: false,
@@ -262,7 +265,7 @@ export const EpisodeCard = React.memo(function EpisodeCard({
                 pointerEvents="none"
               >
                 <View style={styles.playButtonInner}>
-                  <Ionicons name="play" size={27} color="#fff" />
+                  <Ionicons name="play" size={isMacCatalyst ? 34 : 27} color="#fff" />
                 </View>
               </BlurView>
             )}
@@ -519,8 +522,8 @@ const styles = StyleSheet.create({
     top: '50%',
     left: '50%',
     transform: [{ translateX: '-50%' }, { translateY: '-50%' }],
-    width: 48,
-    height: 48,
+    width: playButtonSize,
+    height: playButtonSize,
     borderRadius: 999,
     borderCurve: 'continuous',
     backgroundColor: 'rgba(20,20,20,0.16)',
@@ -528,8 +531,8 @@ const styles = StyleSheet.create({
     zIndex: 3,
   },
   playButtonInner: {
-    width: 48,
-    height: 48,
+    width: playButtonSize,
+    height: playButtonSize,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -546,8 +549,8 @@ const styles = StyleSheet.create({
   playButtonHitTarget: {
     borderCurve: 'continuous',
     borderRadius: 999,
-    height: 48,
-    width: 48,
+    height: playButtonSize,
+    width: playButtonSize,
   },
   playButtonPressed: {
     backgroundColor: 'rgba(255,255,255,0.12)',

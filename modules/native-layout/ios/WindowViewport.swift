@@ -104,8 +104,8 @@ final class CarouselLayerView: ExpoView {
       let width = viewport.bounds.width - left
       if width > 0 {
         visible.width = width
-        // Same limits as the large layout in MediaHomeContent.
-        visible.height = min(height, 400, max(220, visible.width * 0.45), viewport.bounds.height * 0.48)
+        // Match getCarouselHeight while React still has the buffered dimensions.
+        visible.height = min(height, 480, max(248, visible.width * 0.5), viewport.bounds.height * 0.55)
       }
     }
     let dx = (visible.width - size.width) / 2
