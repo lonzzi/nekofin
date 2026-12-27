@@ -71,7 +71,9 @@ struct Video : std::enable_shared_from_this<Video> {
   Send send;
   int32_t id{};
   uint32_t width{}, height{}, targetWidth{}, targetHeight{}, frames{};
-  bool stopped{}, loaded{}, fill{}, trackError{}, softwareRenderer{};
+  static constexpr uint64_t reportIntervalMs = 160;
+  uint64_t nextReport{};
+  bool stopped{}, loaded{}, fill{}, trackError{}, softwareRenderer{}, hasSubtitles{};
   struct Callback {
     dispatch::DispatcherQueue queue{nullptr};
     std::weak_ptr<Video> owner;
@@ -162,13 +164,12 @@ struct Video : std::enable_shared_from_this<Video> {
     auto w = static_cast<uint32_t>(Number("dwidth"));
     auto h = static_cast<uint32_t>(Number("dheight"));
     if (!w || !h) return;
-    // Size libass independently of the stream resolution. Even a low-bitrate
-    // rendition gets full-size text before the compositor fits the picture.
     width = w;
     height = h;
-    // On a software D3D device, avoid converting a small stream to a full
-    // HD texture on the UI thread for every frame. Composition scales it.
-    double scale = softwareRenderer ? 1.0 : std::max(1.0, std::min(1920.0 / w, 1080.0 / h));
+    // Supersample for sharp libass text only when subtitles are actually
+    // selected. Otherwise let Composition scale the decoded texture directly.
+    double scale = hasSubtitles && !softwareRenderer
+        ? std::max(1.0, std::min(1920.0 / w, 1080.0 / h)) : 1.0;
     auto tw = static_cast<uint32_t>(w * scale + 0.5);
     auto th = static_cast<uint32_t>(h * scale + 0.5);
     if (tw != targetWidth || th != targetHeight) Resize(tw, th);
@@ -187,6 +188,9 @@ struct Video : std::enable_shared_from_this<Video> {
     if (++frames == 1) {
       TestLog("First libmpv frame in RNW " + std::to_string(w) + " x " + std::to_string(h));
     }
+    // A busy dispatcher can keep drawing until EOF without running its timer.
+    // Sample after presenting, keeping the timer for pauses and buffering.
+    ReportIfDue();
   }
 
   void Tracks() {
@@ -205,7 +209,10 @@ struct Video : std::enable_shared_from_this<Video> {
     send({{"id", id}, {"tracks", std::move(items)}});
   }
 
-  void Report() {
+  void ReportIfDue() {
+    const auto now = GetTickCount64();
+    if (now < nextReport) return;
+    nextReport = now + reportIntervalMs;
     bool changed = false;
     while (auto event = mpv_wait_event(player, 0)) {
       if (event->event_id == MPV_EVENT_NONE) break;
@@ -227,6 +234,8 @@ struct Video : std::enable_shared_from_this<Video> {
     if (changed && loaded) Tracks();
     bool paused = Flag("pause");
     bool buffering = !loaded || !frames || Flag("paused-for-cache") || Flag("seeking");
+    const auto subtitle = Number("sid", -1);
+    hasSubtitles = subtitle > 0;
     auto position = Number("time-pos");
     if (verifyPackage) {
       TestLog("Player sample " + std::to_string(int(position * 1000)) + " ms, " +
@@ -238,7 +247,7 @@ struct Video : std::enable_shared_from_this<Video> {
           {"videoCodec", Text("video-format")}, {"audioCodec", Text("audio-codec-name")},
           {"videoBitrate", Number("video-bitrate")}, {"audioBitrate", Number("audio-bitrate")},
           {"rate", Number("speed", 1)}, {"muted", Flag("mute")}, {"volume", Number("volume") / 100},
-          {"aid", Number("aid", -1)}, {"sid", Number("sid", -1)}, {"trackError", trackError},
+          {"aid", Number("aid", -1)}, {"sid", subtitle}, {"trackError", trackError},
           {"bufferedProgress", Number("demuxer-cache-time") * 1000},
           {"fullScreen", bool(previous)}});
     trackError = false;
@@ -323,11 +332,11 @@ struct Video : std::enable_shared_from_this<Video> {
       InitializeRenderer();
       CheckMpv(mpv_observe_property(player, 0, "track-list", MPV_FORMAT_NONE));
       timer = callback.queue.CreateTimer();
-      timer.Interval(std::chrono::milliseconds(160));
+      timer.Interval(std::chrono::milliseconds(reportIntervalMs));
       timer.Tick([weak = weak_from_this()](auto const &, auto const &) {
         if (auto v = weak.lock(); v && !v->stopped) {
           try {
-            v->Report();
+            v->ReportIfDue();
           } catch (hresult_error const &e) {
             v->Fail(e.code().value);
           }
@@ -337,6 +346,8 @@ struct Video : std::enable_shared_from_this<Video> {
       TestLog("Embedded " + Text("mpv-version") + " D3D11 started");
     }
     frames = 0;
+    nextReport = 0;
+    hasSubtitles = false;
     loaded = false;
     auto path = url.empty() ? to_string(localFile) : url;
     localFile.clear();

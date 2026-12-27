@@ -7,6 +7,40 @@ param(
     [switch]$Verify
 )
 $ErrorActionPreference = 'Stop'
+
+function Test-Playback([string]$Directory, [string]$WorkingDirectory) {
+    $start = [Diagnostics.ProcessStartInfo]::new("$Directory\Nekofin.exe", '--verify-package')
+    $start.WorkingDirectory = $WorkingDirectory
+    $start.UseShellExecute = $false
+    $start.RedirectStandardOutput = $true
+    $app = [Diagnostics.Process]::Start($start)
+    try {
+        $deadline = [DateTime]::UtcNow.AddSeconds(45)
+        $played = $closed = $false
+        do {
+            $line = $app.StandardOutput.ReadLineAsync()
+            $remaining = $deadline - [DateTime]::UtcNow
+            if ($remaining.Ticks -le 0 -or !$line.Wait($remaining)) { throw 'Playback timed out' }
+            $message = $line.Result
+            if ($null -eq $message) { throw 'App exited before playback verification' }
+            Write-Host $message
+            switch ($message) {
+                'Test failed' { throw 'Playback failed' }
+                'Playback verified' { $played = $true }
+                'Embedded player closed' { $closed = $true }
+            }
+        } until ($played -and $closed)
+        $app.Refresh()
+        if (!$app.MainWindowHandle -or !$app.Responding) { throw 'Main window did not respond after playback' }
+    } finally {
+        if (!$app.HasExited) {
+            $null = $app.CloseMainWindow()
+            if (!$app.WaitForExit(5000)) { $app.Kill(); $app.WaitForExit() }
+        }
+        $app.Dispose()
+    }
+}
+
 $programs = ${env:ProgramFiles(x86)}
 $compiler = "$programs\Inno Setup 6\ISCC.exe"
 $vs = & "$programs\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
@@ -48,11 +82,12 @@ try {
         try {
             # Get-ChildItem expands the 8.3 username in TEMP. Compute paths
             # relative to the resolved payload rather than slicing a string.
+            $packages = @($installed, "$stage\Extracted\NekoFin")
             $root = (Get-Item -LiteralPath $payload).FullName
             foreach ($file in Get-ChildItem -LiteralPath $root -Recurse -File) {
                 $name = [IO.Path]::GetRelativePath($root, $file.FullName)
                 $hash = (Get-FileHash -LiteralPath $file.FullName).Hash
-                foreach ($dir in @($installed, "$stage\Extracted\NekoFin")) {
+                foreach ($dir in $packages) {
                     if ((Get-FileHash -LiteralPath (Join-Path $dir $name)).Hash -ne $hash) { throw "Invalid package file $name" }
                 }
             }
@@ -72,35 +107,9 @@ try {
                 }
             } finally { $clip.Dispose() }
             Write-Host 'Setup and Portable payloads verified. Starting playback.'
-            $start = [Diagnostics.ProcessStartInfo]::new("$installed\Nekofin.exe", '--verify-package')
-            $start.WorkingDirectory = $stage.FullName
-            $start.UseShellExecute = $false
-            $start.RedirectStandardOutput = $true
-            $app = [Diagnostics.Process]::Start($start)
-            try {
-                $deadline = [DateTime]::UtcNow.AddSeconds(45)
-                $played = $closed = $false
-                do {
-                    $line = $app.StandardOutput.ReadLineAsync()
-                    $remaining = $deadline - [DateTime]::UtcNow
-                    if ($remaining.Ticks -le 0 -or !$line.Wait($remaining)) { throw 'Playback timed out' }
-                    $message = $line.Result
-                    if ($null -eq $message) { throw 'App exited before playback verification' }
-                    Write-Host $message
-                    switch ($message) {
-                        'Test failed' { throw 'Playback failed' }
-                        'Playback verified' { $played = $true }
-                        'Embedded player closed' { $closed = $true }
-                    }
-                } until ($played -and $closed)
-                $app.Refresh()
-                if (!$app.MainWindowHandle -or !$app.Responding) { throw 'Main window did not respond after playback' }
-            } finally {
-                if (!$app.HasExited) {
-                    $null = $app.CloseMainWindow()
-                    if (!$app.WaitForExit(5000)) { $app.Kill(); $app.WaitForExit() }
-                }
-                $app.Dispose()
+            foreach ($dir in $packages) {
+                Write-Host "Verifying $dir"
+                Test-Playback -Directory $dir -WorkingDirectory $stage.FullName
             }
         } finally {
             $uninstall = Start-Process "$installed\unins000.exe" $silent -Wait -PassThru
