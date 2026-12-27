@@ -53,12 +53,32 @@ try {
                     if ((Get-FileHash "$dir$name").Hash -ne $hash) { throw "Invalid package file $name" }
                 }
             }
-            $app = Start-Process "$installed\Nekofin.exe" -WorkingDirectory $installed -PassThru
+            # A short, silent YUV clip exercises the installed bundle and the
+            # independent D3D11 player without a server, account or codec tools.
+            $clip = [IO.File]::Create("$stage\NekoFin-test.y4m")
             try {
-                if ($app.WaitForExit(10000)) { throw "App exited during startup ($($app.ExitCode))" }
+                $clip.Write([Text.Encoding]::ASCII.GetBytes("YUV4MPEG2 W320 H180 F24:1 Ip A1:1 C420jpeg`n"))
+                $frame = [byte[]]::new(320 * 180 * 3 / 2)
+                for ($i = 0; $i -lt 144; $i++) {
+                    $clip.Write([Text.Encoding]::ASCII.GetBytes("FRAME`n"))
+                    $frame[0] = $i
+                    $clip.Write($frame)
+                }
+            } finally { $clip.Dispose() }
+            $log = "$stage\playback.log"
+            $app = Start-Process "$installed\Nekofin.exe" '--verify-package' -WorkingDirectory $stage -RedirectStandardOutput $log -PassThru
+            try {
+                $deadline = [DateTime]::UtcNow.AddSeconds(45)
+                do {
+                    if ($app.WaitForExit(500)) { throw "App exited during startup ($($app.ExitCode))" }
+                    $status = [string](Get-Content $log -Raw)
+                    if ($status.Contains('Test failed')) { throw 'Playback failed' }
+                    if ([DateTime]::UtcNow -gt $deadline) { throw 'Playback timed out' }
+                } until ($status.Contains('Playback verified') -and $status.Contains('Embedded player closed'))
                 $app.Refresh()
-                if (!$app.MainWindowHandle -or !$app.Responding) { throw 'App window did not respond' }
+                if (!$app.MainWindowHandle -or !$app.Responding) { throw 'Main window did not respond after playback' }
             } finally {
+                Get-Content $log
                 if (!$app.HasExited) {
                     $null = $app.CloseMainWindow()
                     if (!$app.WaitForExit(5000)) { $app.Kill(); $app.WaitForExit() }

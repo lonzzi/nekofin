@@ -15,7 +15,7 @@ export function useNativeMenu() {
   const theme = useAppTheme();
   useEffect(
     () => () => {
-      if (open.current) flyout.hide();
+      if (open.current) flyout.hide(false);
     },
     [],
   );
@@ -27,7 +27,7 @@ export function useNativeMenu() {
       open.current = true;
       let id;
       try {
-        id = await flyout.show(items, x, y, width, height, true, artwork || theme.isDark);
+        id = await flyout.show(items, x, y, width, height, true, artwork || theme.isDark, false);
       } catch {
         toast.error('无法打开菜单');
       } finally {

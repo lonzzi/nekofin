@@ -239,7 +239,7 @@ struct Video : std::enable_shared_from_this<Video> {
 
   void FullScreen(bool enabled) {
     if (enabled == bool(previous)) return;
-    auto app = windows::AppWindow::GetFromWindowId(mainId);
+    auto app = windows::AppWindow::GetFromWindowId(playerId);
     if (!app) return;
     if (enabled) {
       previous = app.Presenter();
@@ -279,6 +279,7 @@ struct Video : std::enable_shared_from_this<Video> {
   }
 
   void Load(int32_t token, std::string const &url, double start, Send const &listener) {
+    if (verifyPackage) localFile = L"NekoFin-test.y4m";
     if (!url.empty()) {
       Windows::Foundation::Uri uri{to_hstring(url)};
       if (uri.SchemeName() != L"http" && uri.SchemeName() != L"https") throw hresult_invalid_argument();
@@ -310,7 +311,7 @@ struct Video : std::enable_shared_from_this<Video> {
       if (rate == "0.5" || rate == "0.75" || rate == "1.25" || rate == "1.5" || rate == "2")
         option("speed", rate.c_str());
       option("sub-font-size", "42");
-      option("mute", verifyPlayback || previewPlayer ? "yes" : "no");
+      option("mute", verifyPackage || verifyPlayback || previewPlayer ? "yes" : "no");
       CheckMpv(mpv_initialize(player));
       InitializeRenderer();
       CheckMpv(mpv_observe_property(player, 0, "track-list", MPV_FORMAT_NONE));

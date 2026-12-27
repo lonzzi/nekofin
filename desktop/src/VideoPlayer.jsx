@@ -44,8 +44,6 @@ function useFade(visible) {
   return { value: opacity };
 }
 
-// Keep the library and detail screen mounted below this route. Only the video
-// surface and native playback state belong to this platform.
 export function VideoPlayer({ request, session, close, changeEpisode }) {
   const desktop = useDesktop();
   const [id] = useState(() => ++sequence);
@@ -173,7 +171,7 @@ export function VideoPlayer({ request, session, close, changeEpisode }) {
     });
     async function start() {
       const source = request.itemId
-        ? await prepareVideo(session, request.itemId)
+        ? await prepareVideo(session, request.itemId, request.selection)
         : { title: request.title, url: '', startMs: 0 };
       if (!alive) return;
       setVideo(source);
@@ -317,7 +315,11 @@ export function VideoPlayer({ request, session, close, changeEpisode }) {
     playerAdapter: session?.adapter,
     refreshProgress,
     playerInsets: { left: 0, right: 0, bottom: 0, top: state.fullScreen ? 0 : 32 },
-    router: { ...desktop.router, canGoBack: () => true, back: close },
+    media: {
+      ...desktop.media,
+      currentServer: session?.server,
+      currentApi: session?.adapter.getApi(),
+    },
   };
   return (
     <Desktop.Provider value={context}>
@@ -357,7 +359,12 @@ export function VideoPlayer({ request, session, close, changeEpisode }) {
                 playback,
                 controls,
                 panels,
-                lifecycle: { entryVisible: true, isExiting: false, exitPreparation: null },
+                lifecycle: {
+                  entryVisible: true,
+                  isExiting: false,
+                  exitPreparation: null,
+                  window: { close, selectEpisode: changeEpisode },
+                },
               }}
             >
               <ContentDimensionsProvider>

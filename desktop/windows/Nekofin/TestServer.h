@@ -10,6 +10,7 @@ namespace winrt::Nekofin {
 // Opt in per process. Never pass a password via command line or initial props.
 inline bool testServer = false;
 inline bool verifyPlayback = false;
+inline bool verifyPackage = false;
 inline bool previewPlayer = false;
 inline bool verifyScreens = false;
 
@@ -30,6 +31,10 @@ struct NekofinTestServer {
       return;
     }
 
+    if (verifyPackage) {
+      result.Resolve({{"verifyPackage", true}});
+      return;
+    }
     PCREDENTIALW credential{};
     if (!CredReadW(L"Nekofin/Test/Jellyfin", CRED_TYPE_GENERIC, 0, &credential)) {
       result.Reject("Missing Windows test credential");

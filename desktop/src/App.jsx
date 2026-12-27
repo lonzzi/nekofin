@@ -17,11 +17,14 @@ import DanmakuEditor from '@/app/(tabs)/(settings)/danmaku-source/[id]';
 import DanmakuSources from '@/app/(tabs)/(settings)/danmaku-sources';
 import Settings from '@/app/(tabs)/(settings)/index';
 import PlaybackSettings from '@/app/(tabs)/(settings)/playback';
+import { PlayerWindowPortal } from '@/components/player/PlayerWindowSurface';
+import { OpenPlayerWindowContext } from '@/hooks/useOpenPlayer';
 import { DanmakuSettingsProvider } from '@/lib/contexts/DanmakuSettingsContext';
 import { DanmakuSourcesProvider } from '@/lib/contexts/DanmakuSourcesContext';
 import { getActiveServerAccounts } from '@/lib/serverAccounts';
 import { useAppTheme } from '@/lib/theme';
 import { deleteCachedApiForServer } from '@/services/media/jellyfin';
+import { parsePlaybackSelection } from '@/services/media/playbackSelection';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React, {
   useCallback,
@@ -32,17 +35,26 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  DeviceEventEmitter,
+  Pressable,
+  Text,
+  TurboModuleRegistry,
+  View,
+} from 'react-native';
 
 import { accountsReducer, emptyAccounts } from './accounts';
 import { loadAccounts, saveAccounts } from './accountStore';
 import { connect, openSession } from './media';
 import { TabletNavigation } from './Navigation';
 import { player, testItem, testServer } from './playback';
-import { PreferencesProvider, useLanguagePreference } from './Preferences';
+import { Preferences, PreferencesProvider, useLanguagePreference } from './Preferences';
 import { Desktop, Notifications, toast } from './runtime';
 import { VideoPlayer } from './VideoPlayer';
 import { AboutSettings, CacheSettings, SubtitleFonts } from './WindowsSettings';
+
+const playerWindow = TurboModuleRegistry.getEnforcing('NekofinPlayerWindow');
 
 const settingsScreens = {
   settings: Settings,
@@ -75,7 +87,8 @@ const screens = {
 
 function Host() {
   const theme = useAppTheme();
-  const { language } = useLanguagePreference();
+  const preferences = useLanguagePreference();
+  const { language } = preferences;
   const [background, setBackground] = useState();
   const [accounts, dispatch] = useReducer(accountsReducer, emptyAccounts);
   // Null until storage was successfully read. Never overwrite a saved login
@@ -123,8 +136,36 @@ function Host() {
   const [checking, setChecking] = useState(true);
   const pendingLayout = useRef(null);
   const [video, setVideo] = useState(null);
-  const closeVideo = useCallback(() => setVideo(null), []);
-  const playing = !!video;
+  // Keep the active stream pinned to the original session while browsing another server.
+  const launch = useCallback(async (request) => {
+    try {
+      await playerWindow.show();
+      setVideo(request);
+    } catch {
+      testServer?.report(0);
+      toast.error('无法打开播放窗口');
+    }
+  }, []);
+  const openVideo = useCallback(
+    ({ server, params }) => {
+      void launch({
+        session: openSession(server),
+        itemId: params.itemId,
+        selection: parsePlaybackSelection(params),
+      });
+    },
+    [launch],
+  );
+  const closeVideo = useCallback(() => {
+    setVideo(null);
+    playerWindow.hide();
+  }, []);
+  useEffect(() => {
+    const closed = DeviceEventEmitter.addListener('nekofinPlayerWindowClosed', () =>
+      setVideo(null),
+    );
+    return () => closed.remove();
+  }, []);
   const [client] = useState(
     () => new QueryClient({ defaultOptions: { queries: { staleTime: 60000, retry: 1 } } }),
   );
@@ -171,6 +212,11 @@ function Host() {
     }
     async function restore() {
       const account = await testServer?.take();
+      if (account?.verifyPackage) {
+        setChecking(false);
+        await launch({ title: 'NekoFin', probe: true });
+        return;
+      }
       if (!account?.screens && !account?.probe && !account?.preview) {
         try {
           const saved = await loadAccounts();
@@ -197,7 +243,8 @@ function Host() {
       signIn(connected.server);
       setChecking(false);
       if (account.probe || account.preview) {
-        setVideo({
+        await launch({
+          session: connected,
           itemId: account.previewItem || (await testItem(connected)),
           probe: account.probe,
           preview: account.preview,
@@ -215,26 +262,21 @@ function Host() {
       })
       .finally(() => setChecking(false));
     return unsubscribe;
-  }, [client, signIn]);
+  }, [client, signIn, launch]);
 
   const navigation = useMemo(() => {
     const navigate = (pathname) => setStack([{ pathname }]);
     const back = () => setStack((routes) => (routes.length > 1 ? routes.slice(0, -1) : routes));
-    async function launch(itemId) {
-      if (playing) return;
+    async function openFile() {
       try {
-        if (itemId) setVideo({ itemId });
-        else {
-          const title = await player().pick();
-          if (title) setVideo({ title });
-        }
+        const title = await player().pick();
+        if (title) await launch({ title });
       } catch {
         toast.error('无法打开本地视频文件。');
       }
     }
     const push = (destination) => {
       const next = typeof destination === 'string' ? { pathname: destination } : destination;
-      if (next.pathname === '/player') return launch(next.params.itemId);
       if (!Object.prototype.hasOwnProperty.call(screens, next.pathname)) {
         toast.info('此功能尚未移植到 Windows');
         return;
@@ -269,7 +311,6 @@ function Host() {
     };
     return {
       screen,
-      playing,
       activeTab: stack[0].pathname,
       artwork:
         screen === 'home' ||
@@ -291,14 +332,14 @@ function Host() {
       back,
       canGoBack: stack.length > 1,
       media,
-      openFile: () => launch(),
+      openFile,
     };
   }, [
     session,
     checking,
     screen,
     route,
-    playing,
+    launch,
     stack,
     servers,
     activeServers,
@@ -312,39 +353,52 @@ function Host() {
   const homeKey = screen === 'home' ? (homeServerId ?? activeServers.map((s) => s.id)) : null;
   return (
     <QueryClientProvider client={client}>
-      <Desktop.Provider value={navigation}>
-        <View style={{ flex: 1 }}>
-          <TabletNavigation background={background}>
-            <Notifications theme={theme} />
-            {checking ? (
-              <ActivityIndicator style={{ flex: 1 }} size="large" color={theme.colors.tint} />
-            ) : (
-              <View
-                key={JSON.stringify([route, homeKey, language])}
-                style={{ flex: 1 }}
-                onLayout={({ nativeEvent: { layout } }) => {
-                  if (layout.width <= 0 || layout.height <= 0) return;
-                  if (pendingLayout.current?.destination === route) {
-                    pendingLayout.current.complete();
-                    pendingLayout.current = null;
-                  } else testServer?.report(screen === 'home' ? 5 : 7);
-                }}
-              >
-                <Screen />
-              </View>
-            )}
-          </TabletNavigation>
-          {video && (
-            <VideoPlayer
-              key={video.itemId ?? video.title}
-              request={video}
-              session={session}
-              close={closeVideo}
-              changeEpisode={(itemId) => setVideo({ itemId })}
-            />
-          )}
-        </View>
-      </Desktop.Provider>
+      <OpenPlayerWindowContext value={openVideo}>
+        <Desktop.Provider value={navigation}>
+          <View style={{ flex: 1 }}>
+            <TabletNavigation background={background}>
+              <Notifications theme={theme} />
+              {checking ? (
+                <ActivityIndicator style={{ flex: 1 }} size="large" color={theme.colors.tint} />
+              ) : (
+                <View
+                  key={JSON.stringify([route, homeKey, language])}
+                  style={{ flex: 1 }}
+                  onLayout={({ nativeEvent: { layout } }) => {
+                    if (layout.width <= 0 || layout.height <= 0) return;
+                    if (pendingLayout.current?.destination === route) {
+                      pendingLayout.current.complete();
+                      pendingLayout.current = null;
+                    } else testServer?.report(screen === 'home' ? 5 : 7);
+                  }}
+                >
+                  <Screen />
+                </View>
+              )}
+            </TabletNavigation>
+          </View>
+        </Desktop.Provider>
+      </OpenPlayerWindowContext>
+      {video && (
+        <PlayerWindowPortal>
+          <Preferences.Provider value={preferences}>
+            <Desktop.Provider value={navigation}>
+              <VideoPlayer
+                key={JSON.stringify([
+                  video.session?.server.id,
+                  video.itemId,
+                  video.title,
+                  video.selection,
+                ])}
+                request={video}
+                session={video.session}
+                close={closeVideo}
+                changeEpisode={(itemId) => setVideo({ itemId, session: video.session })}
+              />
+            </Desktop.Provider>
+          </Preferences.Provider>
+        </PlayerWindowPortal>
+      )}
     </QueryClientProvider>
   );
 }

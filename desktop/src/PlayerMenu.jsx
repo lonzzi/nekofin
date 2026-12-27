@@ -70,7 +70,7 @@ export function usePlayerMenu(menu, onDismiss, notify) {
     if (!menu) return;
     let active = true;
     const { items, x, y, width, height, onSelect } = menu;
-    flyout.show(items, x, y, width, height, false, true).then(
+    flyout.show(items, x, y, width, height, false, true, true).then(
       (id) => {
         if (!active) return;
         onDismiss();
@@ -84,7 +84,7 @@ export function usePlayerMenu(menu, onDismiss, notify) {
     );
     return () => {
       active = false;
-      flyout.hide();
+      flyout.hide(true);
     };
   }, [menu, onDismiss, notify]);
 }

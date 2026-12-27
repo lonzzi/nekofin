@@ -5,7 +5,7 @@ import { TurboModuleRegistry, useColorScheme } from 'react-native';
 import { i18n } from './platform';
 import { useMMKVString } from './PlayerSettings';
 
-const Preferences = createContext(null);
+export const Preferences = createContext(null);
 
 const locale = TurboModuleRegistry.getEnforcing('NekofinSettingsForm').locale();
 

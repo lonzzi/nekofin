@@ -48,16 +48,16 @@ inline void SetWindowIcons(AppWindow const &window, UINT dpi) {
   }
 }
 
-inline void ConfigureWindow(AppWindow const &window) {
-  mainId = window.Id();
+inline void ConfigureWindow(AppWindow const &window, bool player) {
+  auto id = window.Id();
   window.Title(L"NekoFin");
-  auto hwnd = ui::GetWindowFromWindowId(mainId);
+  auto hwnd = ui::GetWindowFromWindowId(id);
   auto dpi = GetDpiForWindow(hwnd);
   SetWindowIcons(window, dpi);
-  auto area = ui::Windowing::DisplayArea::GetFromWindowId(mainId, ui::Windowing::DisplayAreaFallback::Primary)
+  auto area = ui::Windowing::DisplayArea::GetFromWindowId(id, ui::Windowing::DisplayAreaFallback::Primary)
                   .WorkArea();
   window.Resize({std::min(MulDiv(1280, dpi, 96), area.Width * 9 / 10),
-                 std::min(MulDiv(850, dpi, 96), area.Height * 9 / 10)});
+                 std::min(MulDiv(player ? 720 : 850, dpi, 96), area.Height * 9 / 10)});
   if (!ui::Windowing::AppWindowTitleBar::IsCustomizationSupported()) return;
   auto bar = window.TitleBar();
   bar.ExtendsContentIntoTitleBar(true);
@@ -66,6 +66,10 @@ inline void ConfigureWindow(AppWindow const &window) {
   Color clear{0, 0, 0, 0};
   bar.ButtonBackgroundColor(clear);
   bar.ButtonInactiveBackgroundColor(clear);
+  if (player) {
+    bar.ButtonForegroundColor(Color{255, 255, 255, 255});
+    bar.ButtonInactiveForegroundColor(Color{255, 210, 210, 210});
+  }
   TestLog("Content extended into system title bar");
 }
 

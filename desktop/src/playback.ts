@@ -26,6 +26,7 @@ export const player = () => TurboModuleRegistry.getEnforcing<Player>('NekofinPla
 
 interface TestServer extends TurboModule {
   take(): Promise<{
+    verifyPackage?: boolean;
     address?: string;
     username: string;
     password: string;

@@ -17,8 +17,6 @@ import {
   View,
 } from 'react-native';
 
-import { useDesktop } from './runtime';
-
 const native = TurboModuleRegistry.getEnforcing('NekofinSettingsForm');
 export const FormVisibility = createContext(true);
 let serial = 0;
@@ -160,8 +158,7 @@ function buildForm(children, dark) {
 export function NativeSettingsForm({ children, testID }) {
   const anchor = useRef(null);
   const [page] = useState(() => String(++serial));
-  const { playing } = useDesktop();
-  const visible = useContext(FormVisibility) && !playing;
+  const visible = useContext(FormVisibility);
   const theme = useAppTheme();
   const [failed, setFailed] = useState(false);
   const [rect, setRect] = useState(null);

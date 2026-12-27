@@ -12,7 +12,7 @@ const edges = { top: 0, left: 0, bottom: 0, right: 0 };
 export const useSafeAreaInsets = () => useDesktop()?.playerInsets ?? edges;
 export const useHeaderHeight = () => 0;
 // Only the top route is mounted on Windows. A pop remounts the previous query.
-export const useIsFocused = () => !useDesktop()?.playing;
+export const useIsFocused = () => true;
 export const useScreenTransitionReady = () => true;
 export function useRefetchOnScreenFocus(query, policy = 'stale') {
   const state = React.useRef(query);

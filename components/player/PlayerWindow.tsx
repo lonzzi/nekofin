@@ -1,7 +1,5 @@
 import { ContentDimensionsProvider } from '@/hooks/useContentDimensions';
 import { OpenPlayerWindowContext, type PlayerWindowRequest } from '@/hooks/useOpenPlayer';
-import { DanmakuSettingsContext, useDanmakuSettings } from '@/lib/contexts/DanmakuSettingsContext';
-import { DanmakuSourcesContext, useDanmakuSources } from '@/lib/contexts/DanmakuSourcesContext';
 import { MediaServerContext, useMediaServers } from '@/lib/contexts/MediaServerContext';
 import { ThemePreferenceContext, useThemePreference } from '@/lib/contexts/ThemePreferenceContext';
 import { i18n, t } from '@/lib/i18n';
@@ -12,19 +10,8 @@ import {
   usePerformanceMonitorSettings,
 } from '@/lib/performance/PerformanceMonitorContext';
 import { createMediaApiFromServerInfo } from '@/services/media';
-import { QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { NativeModule, requireNativeModule } from 'expo-modules-core';
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type PropsWithChildren,
-  type ReactElement,
-} from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type PropsWithChildren } from 'react';
 import { I18nextProvider } from 'react-i18next';
 import { Alert, AppRegistry } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -32,6 +19,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { Controls } from './Controls';
 import { PlayerSession } from './PlayerSession';
+import { PlayerWindowPortal, PlayerWindowSurface } from './PlayerWindowSurface';
 
 declare class PlayerWindowModule extends NativeModule<{ onPlayerWindowClosed: () => void }> {
   openPlayerWindow(): Promise<void>;
@@ -39,24 +27,13 @@ declare class PlayerWindowModule extends NativeModule<{ onPlayerWindowClosed: ()
 }
 const native = requireNativeModule<PlayerWindowModule>('NativeLayout');
 
-// Each scene owns a React root. Keep the player tree inside the shared JS runtime
-// so server credentials, query clients and settings never cross a scene boundary.
-const listeners = new Set<() => void>();
-let content: ReactElement | null = null;
-function renderWindow(next: ReactElement | null) {
-  content = next;
-  listeners.forEach((notify) => notify());
-}
-function subscribe(notify: () => void) {
-  listeners.add(notify);
-  return () => listeners.delete(notify);
-}
 function PlayerWindow() {
-  const player = useSyncExternalStore(subscribe, () => content);
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: 'black' }}>
       <SafeAreaProvider>
-        <ContentDimensionsProvider>{player}</ContentDimensionsProvider>
+        <ContentDimensionsProvider>
+          <PlayerWindowSurface />
+        </ContentDimensionsProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );
@@ -120,10 +97,7 @@ function WindowContent({
   request: { server },
   children,
 }: PropsWithChildren<{ request: PlayerWindowRequest }>) {
-  const queryClient = useQueryClient();
   const theme = useThemePreference();
-  const sources = useDanmakuSources();
-  const settings = useDanmakuSettings();
   const actions = usePerformanceMonitorActions();
   const diagnostics = usePerformanceMonitorSettings();
   const library = useMediaServers();
@@ -134,27 +108,19 @@ function WindowContent({
     [currentApi, library, server],
   );
 
-  useLayoutEffect(() => {
-    renderWindow(
-      <QueryClientProvider client={queryClient}>
-        <I18nextProvider i18n={i18n}>
-          <ThemePreferenceContext value={theme}>
-            <MediaServerContext value={media}>
-              <DanmakuSourcesContext value={sources}>
-                <DanmakuSettingsContext value={settings}>
-                  <PerformanceMonitorActionsContext value={actions}>
-                    <PerformanceMonitorSettingsContext value={diagnostics}>
-                      {children}
-                    </PerformanceMonitorSettingsContext>
-                  </PerformanceMonitorActionsContext>
-                </DanmakuSettingsContext>
-              </DanmakuSourcesContext>
-            </MediaServerContext>
-          </ThemePreferenceContext>
-        </I18nextProvider>
-      </QueryClientProvider>,
-    );
-  }, [actions, children, diagnostics, media, queryClient, settings, sources, theme]);
-  useLayoutEffect(() => () => renderWindow(null), []);
-  return null;
+  return (
+    <PlayerWindowPortal>
+      <I18nextProvider i18n={i18n}>
+        <ThemePreferenceContext value={theme}>
+          <MediaServerContext value={media}>
+            <PerformanceMonitorActionsContext value={actions}>
+              <PerformanceMonitorSettingsContext value={diagnostics}>
+                {children}
+              </PerformanceMonitorSettingsContext>
+            </PerformanceMonitorActionsContext>
+          </MediaServerContext>
+        </ThemePreferenceContext>
+      </I18nextProvider>
+    </PlayerWindowPortal>
+  );
 }

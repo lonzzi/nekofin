@@ -49,8 +49,7 @@ export function TabletNavigation({ background, children }) {
   const theme = useAppTheme();
   const { language } = useLanguagePreference();
   const { width } = useWindowDimensions();
-  const { activeTab, media, canGoBack, navigate, back, openFile, artwork, route, playing } =
-    useDesktop();
+  const { activeTab, media, canGoBack, navigate, back, openFile, artwork, route } = useDesktop();
   const narrow = width < 890;
   const [collapsed, setCollapsed] = useState(null);
   useEffect(() => setCollapsed(null), [narrow]);
@@ -92,9 +91,9 @@ export function TabletNavigation({ background, children }) {
   useEffect(() => {
     shell
       .update(
-        playing ? 0 : pane,
+        pane,
         theme.isDark,
-        playing || artwork,
+        artwork,
         selected,
         [
           ...destinations.slice(0, 4).map((entry) => entry.title),
@@ -107,7 +106,7 @@ export function TabletNavigation({ background, children }) {
         sidebar,
       )
       .then(setNative);
-  }, [pane, theme.isDark, artwork, selected, sidebar, playing, language]);
+  }, [pane, theme.isDark, artwork, selected, sidebar, language]);
 
   return (
     <View
@@ -157,7 +156,7 @@ export function TabletNavigation({ background, children }) {
             colors={['rgba(0,0,0,0.45)', 'rgba(0,0,0,0.12)', 'transparent']}
           />
         )}
-        {canGoBack && !playing && (
+        {canGoBack && (
           <Pressable
             testID="content-back-button"
             accessibilityRole="button"

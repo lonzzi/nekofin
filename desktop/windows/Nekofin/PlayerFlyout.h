@@ -11,6 +11,7 @@ namespace rn = Microsoft::ReactNative;
 // Match the measured Fabric button in a transparent XAML island. Keep the
 // island hidden outside the lifetime of a menu so mpv and Fabric receive input.
 class MenuFlyoutHost {
+  ui::WindowId const &m_owner;
   xaml::Hosting::DesktopWindowXamlSource m_source{nullptr};
   controls::Border m_anchor{nullptr};
   xaml::Style m_style{nullptr};
@@ -45,7 +46,7 @@ class MenuFlyoutHost {
 
   void Initialize() {
     xaml::Hosting::DesktopWindowXamlSource source;
-    source.Initialize(mainId);
+    source.Initialize(m_owner);
     controls::Grid root;
     m_anchor = controls::Border();
     m_anchor.IsTabStop(true);
@@ -79,7 +80,7 @@ class MenuFlyoutHost {
     root.Children().Append(m_anchor);
     source.Content(root);
     m_source = source;
-    auto window = AppWindow::GetFromWindowId(mainId);
+    auto window = AppWindow::GetFromWindowId(m_owner);
     window.Changed([this](auto const &, auto const &args) {
       if (args.DidSizeChange() || args.DidPositionChange()) Hide();
     });
@@ -143,13 +144,15 @@ class MenuFlyoutHost {
     m_frame.revoke();
     m_menu = nullptr;
     if (m_source) m_source.SiteBridge().Hide();
-    if (IsWindow(m_previousFocus) && GetActiveWindow() == ui::GetWindowFromWindowId(mainId))
+    if (IsWindow(m_previousFocus) && GetActiveWindow() == ui::GetWindowFromWindowId(m_owner))
       SetFocus(m_previousFocus);
     if (failed) reply.Reject("WinUI menu unavailable");
     else reply.Resolve(m_selected);
   }
 
  public:
+  explicit MenuFlyoutHost(ui::WindowId const &owner) : m_owner(owner) {}
+
   void Hide() {
     if (m_menu && m_menu.IsOpen()) m_menu.Hide();
     else Finish();
@@ -167,7 +170,7 @@ class MenuFlyoutHost {
     m_previousFocus = GetFocus();
     if (!m_source) Initialize();
     ApplyTheme(dark);
-    auto size = AppWindow::GetFromWindowId(mainId).ClientSize();
+    auto size = AppWindow::GetFromWindowId(m_owner).ClientSize();
     auto bridge = m_source.SiteBridge();
     bridge.MoveAndResize({0, 0, size.Width, size.Height});
     m_anchor.Margin({x, y, 0, 0});
@@ -208,7 +211,8 @@ class MenuFlyoutHost {
   }
 };
 
-inline MenuFlyoutHost menuFlyoutHost;
+inline MenuFlyoutHost mainMenu{mainId}, playerMenu{playerId};
+inline MenuFlyoutHost &MenuFor(bool player) { return player ? playerMenu : mainMenu; }
 
 REACT_MODULE(NekofinMenuFlyout)
 struct NekofinMenuFlyout {
@@ -219,19 +223,19 @@ struct NekofinMenuFlyout {
   }
   REACT_METHOD(Show, L"show")
   void Show(rn::JSValueArray actions, double x, double y, double width, double height,
-            bool below, bool dark,
+            bool below, bool dark, bool player,
             rn::ReactPromise<std::string> reply) noexcept {
-    dispatcher.Post([actions = std::move(actions), x, y, width, height, below, dark, reply] {
+    dispatcher.Post([actions = std::move(actions), x, y, width, height, below, dark, player, reply] {
       try {
-        menuFlyoutHost.Show(actions, x, y, width, height, below, dark, reply);
+        MenuFor(player).Show(actions, x, y, width, height, below, dark, reply);
       } catch (hresult_error const &error) {
-        menuFlyoutHost.Failed(error);
+        MenuFor(player).Failed(error);
       }
     });
   }
   REACT_METHOD(Hide, L"hide")
-  void Hide() noexcept {
-    dispatcher.Post([] { menuFlyoutHost.Hide(); });
+  void Hide(bool player) noexcept {
+    dispatcher.Post([player] { MenuFor(player).Hide(); });
   }
 };
 }  // namespace winrt::Nekofin
