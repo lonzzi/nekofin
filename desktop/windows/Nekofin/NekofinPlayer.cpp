@@ -71,7 +71,7 @@ struct Video : std::enable_shared_from_this<Video> {
   Send send;
   int32_t id{};
   uint32_t width{}, height{}, targetWidth{}, targetHeight{}, frames{};
-  bool stopped{}, loaded{}, fill{}, trackError{};
+  bool stopped{}, loaded{}, fill{}, trackError{}, softwareRenderer{};
   struct Callback {
     dispatch::DispatcherQueue queue{nullptr};
     std::weak_ptr<Video> owner;
@@ -107,6 +107,7 @@ struct Video : std::enable_shared_from_this<Video> {
         D3D11_CREATE_DEVICE_BGRA_SUPPORT | D3D11_CREATE_DEVICE_VIDEO_SUPPORT,
         nullptr, 0, D3D11_SDK_VERSION, device.put(), nullptr, context.put());
     if (FAILED(hr)) {
+      softwareRenderer = true;
       check_hresult(D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_WARP, nullptr,
           D3D11_CREATE_DEVICE_BGRA_SUPPORT, nullptr, 0, D3D11_SDK_VERSION, device.put(), nullptr, context.put()));
     }
@@ -165,7 +166,9 @@ struct Video : std::enable_shared_from_this<Video> {
     // rendition gets full-size text before the compositor fits the picture.
     width = w;
     height = h;
-    double scale = std::max(1.0, std::min(1920.0 / w, 1080.0 / h));
+    // On a software D3D device, avoid converting a small stream to a full
+    // HD texture on the UI thread for every frame. Composition scales it.
+    double scale = softwareRenderer ? 1.0 : std::max(1.0, std::min(1920.0 / w, 1080.0 / h));
     auto tw = static_cast<uint32_t>(w * scale + 0.5);
     auto th = static_cast<uint32_t>(h * scale + 0.5);
     if (tw != targetWidth || th != targetHeight) Resize(tw, th);
@@ -225,6 +228,10 @@ struct Video : std::enable_shared_from_this<Video> {
     bool paused = Flag("pause");
     bool buffering = !loaded || !frames || Flag("paused-for-cache") || Flag("seeking");
     auto position = Number("time-pos");
+    if (verifyPackage) {
+      TestLog("Player sample " + std::to_string(int(position * 1000)) + " ms, " +
+              std::to_string(frames) + " frames" + (softwareRenderer ? " (WARP)" : " (hardware)"));
+    }
     send({{"id", id}, {"position", position * 1000}, {"duration", Number("duration") * 1000},
           {"canSeek", loaded && Flag("seekable")}, {"playing", !paused && loaded},
           {"buffering", buffering}, {"frames", frames}, {"width", width}, {"height", height},

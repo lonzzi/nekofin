@@ -64,9 +64,10 @@ try {
                 $marker = [Text.Encoding]::ASCII.GetBytes("FRAME`n")
                 $clip.Write($header, 0, $header.Length)
                 $frame = [byte[]]::new(320 * 180 * 3 / 2)
+                [Array]::Fill[byte]($frame, 128)
                 for ($i = 0; $i -lt 144; $i++) {
                     $clip.Write($marker, 0, $marker.Length)
-                    $frame[0] = $i
+                    [Array]::Fill[byte]($frame, (50 + $i), 0, (320 * 180))
                     $clip.Write($frame, 0, $frame.Length)
                 }
             } finally { $clip.Dispose() }
