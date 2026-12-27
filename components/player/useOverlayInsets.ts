@@ -1,11 +1,12 @@
+import { useContentDimensions } from '@/hooks/useContentDimensions';
 import { isMacCatalyst } from '@/lib/platform';
 import { useMemo } from 'react';
-import { Platform, useWindowDimensions } from 'react-native';
+import { Platform } from 'react-native';
 
 import { derivePlayerOverlayLayout } from './playerLayout';
 
 export function useOverlayInsets() {
-  const { width, height } = useWindowDimensions();
+  const { width, height } = useContentDimensions();
 
   return useMemo(() => {
     const layout = derivePlayerOverlayLayout(width, height, isMacCatalyst);

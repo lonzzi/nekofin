@@ -14,7 +14,9 @@ type ThemePreferenceContextValue = {
 const STORAGE_KEY = 'theme.preference';
 const DEFAULT_THEME: ThemePreference = 'system';
 
-const ThemePreferenceContext = createContext<ThemePreferenceContextValue | undefined>(undefined);
+export const ThemePreferenceContext = createContext<ThemePreferenceContextValue | undefined>(
+  undefined,
+);
 
 function resolveColorScheme(colorScheme: ColorSchemeName | null | undefined): ResolvedColorScheme {
   return colorScheme === 'dark' ? 'dark' : 'light';

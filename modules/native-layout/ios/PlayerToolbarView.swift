@@ -7,7 +7,9 @@ import UIKit
 @MainActor
 final class WindowToolbar: NSObject, NSToolbarDelegate {
   private weak var scene: UIWindowScene?
-  private let toolbar = NSToolbar(identifier: .init("NekoFin.Window"))
+  // AppKit synchronizes items between toolbars with the same identifier. Hiding
+  // the player controls must never remove actions from a different window.
+  private let toolbar = NSToolbar(identifier: .init("NekoFin.Window." + UUID().uuidString))
   private var libraryTitle: String?
   weak var library: LibraryToolbarView? { didSet { update() } }
   weak var player: PlayerToolbarView? {
@@ -35,7 +37,10 @@ final class WindowToolbar: NSObject, NSToolbarDelegate {
 
   func update() {
     guard let scene else { return }
-    let title = player?.playerTitle ?? libraryTitle
+    let page = library?.pageTitle ?? ""
+    let title = player?.playerTitle ?? (page.isEmpty ? libraryTitle : page)
+    let visibility: UITitlebarTitleVisibility = player == nil && !page.isEmpty ? .visible : .hidden
+    if scene.titlebar?.titleVisibility != visibility { scene.titlebar?.titleVisibility = visibility }
     if scene.title != title { scene.title = title }
     let items = toolbarDefaultItemIdentifiers(toolbar)
     guard toolbar.items.map(\.itemIdentifier) != items else { return }
@@ -56,10 +61,7 @@ final class WindowToolbar: NSObject, NSToolbarDelegate {
     if let player {
       return player.controlsVisible ? [player.backItem.itemIdentifier, .flexibleSpace] : [.flexibleSpace]
     }
-    if let library {
-      return [library.sidebar.itemIdentifier, .flexibleSpace, library.account.itemIdentifier]
-    }
-    return [.flexibleSpace]
+    return library?.itemIdentifiers ?? [.flexibleSpace]
   }
 
   func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
@@ -70,9 +72,8 @@ final class WindowToolbar: NSObject, NSToolbarDelegate {
     _ toolbar: NSToolbar, itemForItemIdentifier identifier: NSToolbarItem.Identifier,
     willBeInsertedIntoToolbar flag: Bool
   ) -> NSToolbarItem? {
-    [player?.backItem, library?.sidebar, library?.account].compactMap { $0 }.first {
-      $0.itemIdentifier == identifier
-    }
+    if let player, player.backItem.itemIdentifier == identifier { return player.backItem }
+    return library?.items.first { $0.itemIdentifier == identifier }
   }
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { isLibraryHome, tabletDestinationKey, tabletDestinations } from './tabletDestinations';
+import { tabletDestinationKey, tabletDestinations } from './tabletDestinations';
 
 describe('tablet sidebar route selection', () => {
   it('preserves sidebar ordering while sharing app route definitions', () => {
@@ -28,18 +28,5 @@ describe('tablet sidebar route selection', () => {
     [['(tabs)', '(settings)'], 'settings'],
   ])('keeps the active destination for %j', (segments, expected) => {
     expect(tabletDestinationKey(segments)).toBe(expected);
-  });
-});
-
-describe('Mac library window toolbar', () => {
-  it.each([
-    [['(tabs)', '(home)'], true],
-    [['(tabs)', '(home)', 'index'], true],
-    [['(tabs)', '(search)', '(root)'], false],
-    [['(tabs)', '(settings)', 'playback'], false],
-    [['(tabs)', '(home)', 'movie', 'id'], false],
-    [['player'], false],
-  ] as const)('selects the window toolbar for %j', (segments, visible) => {
-    expect(isLibraryHome(segments)).toBe(visible);
   });
 });

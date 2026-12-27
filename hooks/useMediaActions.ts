@@ -1,5 +1,5 @@
-import { useTracedRouter } from '@/hooks/performance/useTracedRouter';
 import { useMediaAdapter } from '@/hooks/useMediaAdapter';
+import { useOpenPlayer } from '@/hooks/useOpenPlayer';
 import { useMediaServers } from '@/lib/contexts/MediaServerContext';
 import { useTranslation } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
@@ -12,9 +12,9 @@ import { useEffect, useMemo, useState } from 'react';
 
 export function useMediaActions(item: MediaItem, serverOverride?: MediaServerInfo) {
   const { t: tr } = useTranslation();
-  const router = useTracedRouter('media-actions');
+  const openPlayer = useOpenPlayer('media-actions');
   const queryClient = useQueryClient();
-  const { currentServer, setCurrentServer } = useMediaServers();
+  const { currentServer } = useMediaServers();
   const currentMediaAdapter = useMediaAdapter();
   const targetServer = serverOverride ?? currentServer;
   const mediaAdapter = useMemo(() => {
@@ -54,14 +54,7 @@ export function useMediaActions(item: MediaItem, serverOverride?: MediaServerInf
   };
 
   const handlePlay = () => {
-    if (!item.id) return;
-    if (serverOverride && serverOverride.id !== currentServer?.id) {
-      setCurrentServer(serverOverride);
-    }
-    router.push({
-      pathname: '/player',
-      params: { itemId: item.id },
-    });
+    if (item.id) openPlayer({ itemId: item.id }, serverOverride);
   };
 
   // Shared optimistic-update flow: snapshot → apply patch to local + cache →

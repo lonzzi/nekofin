@@ -69,24 +69,55 @@ private struct DismissInspectorModifier: ViewModifier {
   }
 }
 
-private struct LibraryMenuEntry: Record {
+private struct ToolbarEntry: Record {
   @Field var title = ""
   @Field var subtitle = ""
+  @Field var symbol = ""
+  @Field var imageUri = ""
   @Field var action = -1
   @Field var selected = false
   @Field var disabled = false
   @Field var inline = false
-  @Field var children: [LibraryMenuEntry] = []
+  @Field var children: [ToolbarEntry] = []
+
+  var icon: UIImage? {
+    if !symbol.isEmpty { return UIImage(systemName: symbol) }
+    guard !imageUri.isEmpty, let url = URL(string: imageUri), url.isFileURL,
+      let bitmap = UIImage(contentsOfFile: url.path)?.cgImage else { return nil }
+    // Keep the avatar inside the circular system menu button.
+    return UIImage(cgImage: bitmap, scale: CGFloat(bitmap.width) / 24, orientation: .up)
+      .withRenderingMode(.alwaysOriginal)
+  }
 }
 
-/// Give AppKit ownership of the buttons and the draggable region between them.
-/// Keep the UIKit navigation bars and safe areas intact on pushed screens.
+/// One focused navigation header supplies both sides of the window toolbar.
 final class LibraryToolbarView: ExpoView {
   let onSelectAction = EventDispatcher()
-  let onToggleSidebar = EventDispatcher()
+  let onSearchText = EventDispatcher()
   private weak var owner: WindowToolbar?
-  let account = NSMenuToolbarItem(itemIdentifier: .init("NekoFin.Library.Account"))
-  let sidebar = NSToolbarItem(itemIdentifier: .init("NekoFin.Library.Sidebar"))
+  private let identifier = UUID().uuidString
+  var pageTitle = "" { didSet { owner?.update() } }
+  fileprivate var leading: [ToolbarEntry] = [] { didSet { updateItems() } }
+  fileprivate var trailing: [ToolbarEntry] = [] { didSet { updateItems() } }
+  private(set) var items: [NSToolbarItem] = []
+  var progressLabel: String? { didSet { updateItems() } }
+  private lazy var progressItem: NSUIViewToolbarItem = {
+    let spinner = UIActivityIndicatorView(style: .medium)
+    spinner.startAnimating()
+    return NSUIViewToolbarItem(itemIdentifier: .init("Progress." + identifier), uiView: spinner)
+  }()
+  private var searchPlaceholder: String?
+  private lazy var search = UISearchTextField()
+  private lazy var searchItem: NSUIViewToolbarItem = {
+    // The toolbar already supplies the background around the text field.
+    search.borderStyle = .none
+    search.backgroundColor = .clear
+    search.clearButtonMode = .whileEditing
+    search.addTarget(self, action: #selector(searchChanged), for: .editingChanged)
+    search.widthAnchor.constraint(equalToConstant: 240).isActive = true
+    search.sizeToFit()
+    return NSUIViewToolbarItem(itemIdentifier: .init("Search." + identifier), uiView: search)
+  }()
 
   override func didMoveToWindow() {
     super.didMoveToWindow()
@@ -94,40 +125,71 @@ final class LibraryToolbarView: ExpoView {
     guard toolbar !== owner else { return }
     if owner?.library === self { owner?.library = nil }
     owner = toolbar
-    guard let toolbar else { return }
-
-    sidebar.image = UIImage(systemName: "sidebar.left")
-    sidebar.isNavigational = true
-    sidebar.target = self
-    sidebar.action = #selector(toggleLibrarySidebar)
-    account.autovalidates = false
-    account.showsIndicator = false
-    toolbar.library = self
+    toolbar?.library = self
   }
 
-  @objc private func toggleLibrarySidebar() {
-    onToggleSidebar([:])
+  func setSearchPlaceholder(_ value: String?) {
+    searchPlaceholder = value
+    if let value { search.placeholder = value }
+    updateItems()
   }
 
-  func setAvatar(_ uri: String) {
-    // A 24 pt image plus the menu item's horizontal padding matches the
-    // native toolbar button height. Larger images stretch it into a capsule.
-    if let url = URL(string: uri), url.isFileURL, let image = UIImage(contentsOfFile: url.path),
-      let bitmap = image.cgImage {
-      account.image = UIImage(cgImage: bitmap, scale: CGFloat(bitmap.width) / 24, orientation: .up)
-        .withRenderingMode(.alwaysOriginal)
-    } else {
-      let symbol = UIImage.SymbolConfiguration(pointSize: 21)
-      account.image = UIImage(systemName: "person.crop.circle", withConfiguration: symbol)
+  func setSearchText(_ text: String) {
+    if search.text != text { search.text = text }
+  }
+
+  @objc private func searchChanged() {
+    onSearchText(["text": search.text ?? ""])
+  }
+
+  private func updateItems() {
+    let commands = (leading + trailing).enumerated().map { index, entry -> NSToolbarItem in
+      let menu = entry.action < 0
+      let id = NSToolbarItem.Identifier("\(identifier).\(index).\(menu)")
+      let item = items.first { $0.itemIdentifier == id }
+        ?? (menu ? NSMenuToolbarItem(itemIdentifier: id) : NSToolbarItem(itemIdentifier: id))
+      item.autovalidates = false
+      item.isNavigational = index < leading.count
+      item.label = entry.title
+      item.toolTip = entry.title
+      item.image = entry.icon
+      item.isEnabled = !entry.disabled
+      if let menuItem = item as? NSMenuToolbarItem {
+        menuItem.showsIndicator = false
+        menuItem.itemMenu = UIMenu(children: entry.children.map(menuElement))
+      } else {
+        item.tag = entry.action
+        item.target = self
+        item.action = #selector(selectItem(_:))
+      }
+      return item
     }
+    items = commands
+    if let progressLabel {
+      progressItem.label = progressLabel
+      progressItem.toolTip = progressLabel
+      items.append(progressItem)
+    }
+    if searchPlaceholder != nil { items.append(searchItem) }
+    owner?.update()
   }
 
-  fileprivate func menuElement(_ entry: LibraryMenuEntry) -> UIMenuElement {
+  var itemIdentifiers: [NSToolbarItem.Identifier] {
+    var ids = items.map(\.itemIdentifier)
+    ids.insert(.flexibleSpace, at: leading.count)
+    return ids
+  }
+
+  @objc private func selectItem(_ sender: NSToolbarItem) {
+    onSelectAction(["index": sender.tag])
+  }
+
+  private func menuElement(_ entry: ToolbarEntry) -> UIMenuElement {
     if entry.action < 0 {
-      return UIMenu(title: entry.title, options: entry.inline ? .displayInline : [],
+      return UIMenu(title: entry.title, image: entry.icon, options: entry.inline ? .displayInline : [],
                     children: entry.children.map(menuElement))
     }
-    let action = UIAction(title: entry.title, attributes: entry.disabled ? .disabled : [],
+    let action = UIAction(title: entry.title, image: entry.icon, attributes: entry.disabled ? .disabled : [],
                           state: entry.selected ? .on : .off) { [weak self] _ in
       self?.onSelectAction(["index": entry.action])
     }
@@ -157,24 +219,39 @@ public class NativeLayoutModule: Module {
     }
 
     #if targetEnvironment(macCatalyst)
+    Events("onPlayerWindowClosed")
+
+    AsyncFunction("openPlayerWindow") { [weak self] (promise: Promise) in
+      MainActor.assumeIsolated {
+        PlayerWindowScene.open(promise) { [weak self] in
+          self?.sendEvent("onPlayerWindowClosed")
+        }
+      }
+    }.runOnQueue(.main)
+
+    AsyncFunction("closePlayerWindow") {
+      MainActor.assumeIsolated { PlayerWindowScene.close() }
+    }.runOnQueue(.main)
+
     View(LibraryToolbarView.self) {
-      Events("onSelectAction", "onToggleSidebar")
-      Prop("sidebarLabel") { (view: LibraryToolbarView, label: String) in
-        view.sidebar.label = label
-        view.sidebar.toolTip = label
+      Events("onSelectAction", "onSearchText")
+      Prop("pageTitle") { (view: LibraryToolbarView, title: String) in
+        view.pageTitle = title
       }
-      Prop("accountLabel") { (view: LibraryToolbarView, label: String) in
-        view.account.label = label
-        view.account.toolTip = label
+      Prop("leading") { (view: LibraryToolbarView, entries: [ToolbarEntry]) in
+        view.leading = entries
       }
-      Prop("avatarUri") { (view: LibraryToolbarView, uri: String) in
-        view.setAvatar(uri)
+      Prop("trailing") { (view: LibraryToolbarView, entries: [ToolbarEntry]) in
+        view.trailing = entries
       }
-      Prop("disabled") { (view: LibraryToolbarView, disabled: Bool) in
-        view.account.isEnabled = !disabled
+      Prop("progressLabel") { (view: LibraryToolbarView, label: String?) in
+        view.progressLabel = label
       }
-      Prop("entries") { (view: LibraryToolbarView, entries: [LibraryMenuEntry]) in
-        view.account.itemMenu = UIMenu(children: entries.map(view.menuElement))
+      Prop("searchPlaceholder") { (view: LibraryToolbarView, placeholder: String?) in
+        view.setSearchPlaceholder(placeholder)
+      }
+      Prop("searchText") { (view: LibraryToolbarView, text: String?) in
+        if let text { view.setSearchText(text) }
       }
     }
 
@@ -219,8 +296,11 @@ public class NativeLayoutModule: Module {
     }
 
     AsyncFunction("togglePlayerFullScreen") { [weak self] in
-      let controller = self?.appContext?.utilities?.currentViewController()
-      controller?.viewIfLoaded?.window?.togglePlayerFullScreen()
+      MainActor.assumeIsolated {
+        let window = PlayerWindowScene.playerWindow
+          ?? self?.appContext?.utilities?.currentViewController()?.viewIfLoaded?.window
+        window?.togglePlayerFullScreen()
+      }
     }.runOnQueue(.main)
 
     View(PlayerFullScreenButton.self) {

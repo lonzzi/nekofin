@@ -83,7 +83,7 @@ interface MediaServerContextType {
   removeConnection: (id: string, connectionId: string) => Promise<void>;
 }
 
-const MediaServerContext = createContext<MediaServerContextType | undefined>(undefined);
+export const MediaServerContext = createContext<MediaServerContextType | undefined>(undefined);
 
 const STORAGE_KEY = 'nekofin_servers';
 const CURRENT_SERVER_ID_KEY = 'nekofin_current_server_id';

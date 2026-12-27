@@ -55,6 +55,7 @@ export type MediaStats = {
 };
 
 export type PlayerLifecycleState = {
+  window?: { close: () => void; selectEpisode: (itemId: string) => void };
   entryVisible: boolean;
   isExiting: boolean;
   exitPreparation: ReturnType<typeof createPlayerExitPreparation> | null;

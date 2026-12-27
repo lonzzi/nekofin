@@ -1,3 +1,4 @@
+import { useContentDimensions } from '@/hooks/useContentDimensions';
 import { usePlayerGestureSettings } from '@/hooks/usePlayerGestureSettings';
 import { useTranslation } from '@/lib/i18n';
 import { isMacCatalyst } from '@/lib/platform';
@@ -5,7 +6,7 @@ import { requireNativeModule } from 'expo';
 import * as Brightness from 'expo-brightness';
 import * as Haptics from 'expo-haptics';
 import { Fragment, useCallback, useEffect, useState } from 'react';
-import { StyleSheet, useWindowDimensions } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useSharedValue } from 'react-native-reanimated';
 import { VolumeManager } from 'react-native-volume-manager';
@@ -66,7 +67,7 @@ export function GestureHandler() {
   } = usePlayer();
   const { brightnessGestureEnabled, volumeGestureEnabled, seekGestureEnabled } =
     usePlayerGestureSettings();
-  const { width: screenWidth, height: screenHeight } = useWindowDimensions();
+  const { width: screenWidth, height: screenHeight } = useContentDimensions();
   const [isInitialized, setIsInitialized] = useState(false);
   const volumeValue = useSharedValue(1);
   const brightnessValue = useSharedValue(1);

@@ -14,11 +14,6 @@ export function useSubtitlePrefetch(
   source: MediaSource | undefined,
   preferredIndex?: number,
 ) {
-  const { currentServer, currentApi } = useMediaServers();
-  const serverId = currentServer?.id;
-  const userId = currentServer?.userId;
-  const basePath = currentApi?.basePath;
-  const accessToken = currentApi?.accessToken;
   const focused = useIsFocused();
   const pathname = usePathname();
   const { itemId: playerItemId } = useGlobalSearchParams<{ itemId?: string }>();
@@ -27,6 +22,21 @@ export function useSubtitlePrefetch(
   const enabled =
     focused ||
     ((pathname === '/player' || pathname.startsWith('/player/')) && playerItemId === itemId);
+  usePlaybackSubtitlePrefetch(itemId, source, preferredIndex, enabled);
+}
+
+// A player can live in its own window without a navigation route or focus context.
+export function usePlaybackSubtitlePrefetch(
+  itemId: string,
+  source: MediaSource | undefined,
+  preferredIndex?: number,
+  enabled = true,
+) {
+  const { currentServer, currentApi } = useMediaServers();
+  const serverId = currentServer?.id;
+  const userId = currentServer?.userId;
+  const basePath = currentApi?.basePath;
+  const accessToken = currentApi?.accessToken;
   useSubtitleFonts(itemId, source, enabled);
   useEffect(() => {
     if (

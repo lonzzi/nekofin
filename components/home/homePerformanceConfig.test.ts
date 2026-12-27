@@ -47,15 +47,15 @@ describe('home performance configuration', () => {
     });
   });
 
-  it('tracks 60% of the visible desktop height through resizing and fullscreen', () => {
-    expect(getCarouselHeight(1400, 600, true)).toBe(360);
-    expect(getCarouselHeight(1400, 1000, true)).toBe(600);
-    expect(getCarouselHeight(2380, 1497, true)).toBe(898);
+  it('tracks 75% of the visible desktop height through resizing and fullscreen', () => {
+    expect(getCarouselHeight(1400, 600, true)).toBe(450);
+    expect(getCarouselHeight(1400, 1000, true)).toBe(750);
+    expect(getCarouselHeight(2380, 1497, true)).toBe(1123);
   });
 
   it('keeps desktop height stable when only the sidebar or pane width changes', () => {
-    expect(getCarouselHeight(800, 1000, true)).toBe(600);
-    expect(getCarouselHeight(420, 1000, true)).toBe(600);
+    expect(getCarouselHeight(800, 1000, true)).toBe(750);
+    expect(getCarouselHeight(420, 1000, true)).toBe(750);
   });
 
   it('keeps the existing tablet height limits', () => {

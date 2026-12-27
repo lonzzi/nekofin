@@ -1,6 +1,7 @@
+import { useContentDimensions } from '@/hooks/useContentDimensions';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
-import { StyleSheet, TextInput, useWindowDimensions } from 'react-native';
+import { StyleSheet, TextInput } from 'react-native';
 import {
   setNativeProps,
   useAnimatedReaction,
@@ -29,7 +30,7 @@ export function GestureValuePreview({
   isBrightnessActive,
   isVolumeActive,
 }: GestureValuePreviewProps) {
-  const { height } = useWindowDimensions();
+  const { height } = useContentDimensions();
   const insets = useSafeAreaInsets();
   const { topExtra } = useOverlayInsets();
   const textRef = useAnimatedRef<TextInput>();

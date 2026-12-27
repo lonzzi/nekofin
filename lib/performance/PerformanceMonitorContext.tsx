@@ -121,9 +121,11 @@ const LOCKED_SETTINGS: PerformanceMonitorSettings = {
   persistentLogsEnabled: false,
 };
 // Keep high-frequency sample snapshots out of route/action subscribers.
-const PerformanceMonitorActionsContext =
+export const PerformanceMonitorActionsContext =
   createContext<PerformanceMonitorActionsContextValue | null>(null);
-const PerformanceMonitorSettingsContext = createContext<PerformanceMonitorSettings | null>(null);
+export const PerformanceMonitorSettingsContext = createContext<PerformanceMonitorSettings | null>(
+  null,
+);
 const PerformanceMonitorSnapshotContext = createContext<PerformanceMonitorSnapshot | null>(null);
 
 function now() {

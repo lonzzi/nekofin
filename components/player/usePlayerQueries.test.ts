@@ -24,7 +24,7 @@ vi.mock('@/hooks/usePlaybackPreferences', () => ({
   readPlaybackPreferences: () => ({ subtitleChoice: state.subtitleChoice }),
 }));
 vi.mock('@/hooks/useSubtitlePrefetch', () => ({
-  useSubtitlePrefetch: (...args: unknown[]) => {
+  usePlaybackSubtitlePrefetch: (...args: unknown[]) => {
     state.events.push('prefetch');
     state.prefetch(...args);
   },

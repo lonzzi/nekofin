@@ -37,7 +37,7 @@ export const HOME_CAROUSEL_IMAGE_WIDTHS = {
 } as const;
 
 // Also passed to the native layer while React renders ahead of a window resize.
-export const DESKTOP_CAROUSEL_HEIGHT_RATIO = 0.6;
+export const DESKTOP_CAROUSEL_HEIGHT_RATIO = 0.75;
 
 export function getCarouselHeight(width: number, viewportHeight: number, desktop: boolean) {
   if (desktop) return Math.round(viewportHeight * DESKTOP_CAROUSEL_HEIGHT_RATIO);

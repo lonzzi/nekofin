@@ -2,14 +2,20 @@ import { useTranslation } from '@/lib/i18n';
 import { isMacCatalyst } from '@/lib/platform';
 import { useAppTheme } from '@/lib/theme';
 import { isLiquidGlassAvailable } from 'expo-glass-effect';
+import type { NativeStackHeaderProps } from 'expo-router';
 import { createElement, useContext } from 'react';
 import { Platform, type ColorValue } from 'react-native';
 
+import { MacStackHeader } from './MacStackHeader';
 import { nativeScreenTitleOptions } from './NativeScreenTitle';
 import { nativeStatusBarOptions } from './nativeStackConfig';
 import { platformHeaderOptions } from './platformHeaderOptions';
 import { TabletChromeContext, TabletHeaderTitle } from './TabletChromeContext';
 import { useTabletSidebar } from './TabletSidebarContext';
+
+function windowHeader(props: NativeStackHeaderProps) {
+  return createElement(MacStackHeader, props);
+}
 
 /** Let UIKit render its own navigation and scroll-edge materials on iOS 26+. */
 export function useNativeListStackOptions(backgroundColor: string) {
@@ -25,6 +31,7 @@ export function useNativeListStackOptions(backgroundColor: string) {
   );
   return {
     ...platformHeaderOptions,
+    ...(isMacCatalyst ? { header: windowHeader } : {}),
     ...nativeStatusBarOptions(theme.isDark),
     orientation: Platform.OS === 'ios' ? (Platform.isPad ? 'all' : 'portrait_up') : undefined,
     headerTransparent: ios,

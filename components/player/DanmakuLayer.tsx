@@ -1,3 +1,4 @@
+import { useContentDimensions } from '@/hooks/useContentDimensions';
 // @refresh reset
 
 import { defaultSettings } from '@/lib/contexts/DanmakuSettingsContext';
@@ -11,7 +12,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { SharedValue } from 'react-native-reanimated';
 
 import { Bullet } from './Bullet';
@@ -83,7 +84,7 @@ export function DanmakuLayer({
   fontWeight = defaultSettings.fontWeight,
   viewport,
 }: DanmakuLayerProps) {
-  const windowDimensions = useWindowDimensions();
+  const windowDimensions = useContentDimensions();
   const { width, height } = viewport ?? windowDimensions;
   const safePlaybackRate = normalizeDanmakuPlaybackRate(playbackRate);
   const [active, setActive] = useState<ActiveBullet[]>([]);

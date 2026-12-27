@@ -1,5 +1,5 @@
 import { readPlaybackPreferences } from '@/hooks/usePlaybackPreferences';
-import { useSubtitlePrefetch } from '@/hooks/useSubtitlePrefetch';
+import { usePlaybackSubtitlePrefetch } from '@/hooks/useSubtitlePrefetch';
 import { useDanmakuSettings } from '@/lib/contexts/DanmakuSettingsContext';
 import { useDanmakuSources } from '@/lib/contexts/DanmakuSourcesContext';
 import { dandanplayCommentsQueryOptions } from '@/services/dandanplayQueryOptions';
@@ -128,7 +128,7 @@ export function usePlayerQueries({
     preferences,
   );
   // Prefetch the selected subtitle alongside stream negotiation.
-  useSubtitlePrefetch(
+  usePlaybackSubtitlePrefetch(
     itemId,
     playbackInfo?.mediaSources.find(
       (source) => source.id === subtitlePrefetchSelection.mediaSourceId,

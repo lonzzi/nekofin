@@ -9,6 +9,7 @@ import {
 import { useTracedRouter } from '@/hooks/performance/useTracedRouter';
 import { useMediaActions } from '@/hooks/useMediaActions';
 import { useMediaAdapter } from '@/hooks/useMediaAdapter';
+import { useOpenPlayer } from '@/hooks/useOpenPlayer';
 import { useMediaServers } from '@/lib/contexts/MediaServerContext';
 import { useTranslation } from '@/lib/i18n';
 import { isMacCatalyst } from '@/lib/platform';
@@ -181,6 +182,7 @@ export const EpisodeCard = React.memo(function EpisodeCard({
 }) {
   const { t: tr } = useTranslation();
   const router = useTracedRouter('episode-card');
+  const openPlayer = useOpenPlayer('episode-card');
   const blurTarget = useRef<View>(null);
   const queryClient = useQueryClient();
   const { currentServer, setCurrentServer } = useMediaServers();
@@ -220,14 +222,9 @@ export const EpisodeCard = React.memo(function EpisodeCard({
   const handlePlay = useCallback(
     (event?: GestureResponderEvent) => {
       event?.stopPropagation();
-      if (!item.id) return;
-      if (actionServer && actionServer.id !== currentServer?.id) setCurrentServer(actionServer);
-      router.push({
-        pathname: '/player',
-        params: { itemId: item.id },
-      });
+      if (item.id) openPlayer({ itemId: item.id }, actionServer);
     },
-    [actionServer, currentServer?.id, item.id, router, setCurrentServer],
+    [actionServer, item.id, openPlayer],
   );
 
   const currentUserData = item.userData;

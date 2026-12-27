@@ -1,5 +1,6 @@
 import { NativeSettingsItem } from '@/components/ui/NativeSettings';
 import { SettingsSubtitle } from '@/components/ui/SettingsVisual';
+import { useContentDimensions } from '@/hooks/useContentDimensions';
 import { useTranslation } from '@/lib/i18n';
 import { useAppTheme } from '@/lib/theme';
 import type { DanmakuEpisodeSelection } from '@/services/danmaku';
@@ -12,7 +13,7 @@ import { onGloballyPositioned } from '@expo/ui/jetpack-compose/modifiers';
 import { onAppear, onDisappear } from '@expo/ui/swift-ui/modifiers';
 import { useQuery } from '@tanstack/react-query';
 import { useCallback, useState } from 'react';
-import { Platform, useWindowDimensions } from 'react-native';
+import { Platform } from 'react-native';
 
 export function DanmakuEpisodeRow({
   entry,
@@ -33,7 +34,7 @@ export function DanmakuEpisodeRow({
 }) {
   const { t: tr } = useTranslation();
   const theme = useAppTheme();
-  const { height: windowHeight } = useWindowDimensions();
+  const { height: windowHeight } = useContentDimensions();
   const [visible, setVisible] = useState(false);
   const appear = useCallback(() => setVisible(true), []);
   const disappear = useCallback(() => setVisible(false), []);

@@ -1,4 +1,4 @@
-import { useTracedRouter } from '@/hooks/performance/useTracedRouter';
+import { useOpenPlayer } from '@/hooks/useOpenPlayer';
 import { t as tr, useTranslation } from '@/lib/i18n';
 import { formatDate } from '@/lib/i18n/formatters';
 import { layout, radius, spacing, typography, useAppTheme } from '@/lib/theme';
@@ -45,7 +45,7 @@ export const PlayButton = ({
   containerStyle?: StyleProp<ViewStyle>;
 }) => {
   const { t: tr } = useTranslation();
-  const router = useTracedRouter('detail-play');
+  const openPlayer = useOpenPlayer('detail-play');
   const theme = useAppTheme();
   const accentColor = theme.colors.tint;
   const useLiquidGlass = isLiquidGlassAvailable() && isGlassEffectAPIAvailable();
@@ -110,10 +110,7 @@ export const PlayButton = ({
         accessibilityRole="button"
         accessibilityLabel={buttonLabel}
         onPress={() => {
-          router.push({
-            pathname: '/player',
-            params: { itemId: item.id!, ...playbackSelectionParams(selection) },
-          });
+          if (item.id) openPlayer({ itemId: item.id, ...playbackSelectionParams(selection) });
         }}
         style={detailViewStyles.playButtonPressable}
       >

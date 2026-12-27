@@ -142,7 +142,7 @@ export function parseDanmakuSettings(savedSettings?: string): DanmakuSettingsTyp
   }
 }
 
-const DanmakuSettingsContext = createContext<DanmakuSettingsContextValue | null>(null);
+export const DanmakuSettingsContext = createContext<DanmakuSettingsContextValue | null>(null);
 
 export function DanmakuSettingsProvider({
   children,

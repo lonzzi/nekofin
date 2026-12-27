@@ -23,7 +23,7 @@ type DanmakuSourcesContextValue = {
   sources: ReturnType<typeof getDanmakuSources>;
 };
 
-const DanmakuSourcesContext = createContext<DanmakuSourcesContextValue | null>(null);
+export const DanmakuSourcesContext = createContext<DanmakuSourcesContextValue | null>(null);
 
 export function DanmakuSourcesProvider({ children }: { children: ReactNode }) {
   const [sourceSettings, setSourceSettings] = useState(() =>

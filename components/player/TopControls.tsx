@@ -47,12 +47,14 @@ export function TopControls() {
   const goToDestination = useAppNavigation();
   const { t: tr } = useTranslation();
   const {
+    lifecycle,
     playback: { title },
     controls,
     panels,
   } = usePlayer();
 
   const handleBackPress = () => {
+    if (lifecycle.window) return lifecycle.window.close();
     if (router.canGoBack()) {
       router.back();
       return;

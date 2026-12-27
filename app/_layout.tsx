@@ -16,6 +16,7 @@ import {
   PerformanceMonitorProvider,
   PerformanceRouteObserver,
 } from '@/lib/performance/PerformanceMonitorContext';
+import { isMacCatalyst } from '@/lib/platform';
 import {
   resolveVideoOrientationLock,
   resolveVideoScreenOrientation,
@@ -39,13 +40,22 @@ import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client
 import { Stack, usePathname } from 'expo-router';
 import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router/react-navigation';
 import * as ScreenOrientation from 'expo-screen-orientation';
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { AppState, Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useMMKVString } from 'react-native-mmkv';
 
 import 'react-native-reanimated';
 
+function playerWindows() {
+  if (!isMacCatalyst) return Fragment;
+  // Register the second root synchronously without loading the player on mobile.
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const player: typeof import('@/components/player/PlayerWindow') = require('@/components/player/PlayerWindow');
+  return player.PlayerWindowProvider;
+}
+
+const PlayerWindows = playerWindows();
 const queryClient = createAppQueryClient();
 
 const persister = createAsyncStoragePersister({
@@ -80,7 +90,9 @@ export default function RootLayout() {
                 <DanmakuSettingsProvider>
                   <PerformanceMonitorProvider>
                     <AppUpdateProvider>
-                      <RootNavigation />
+                      <PlayerWindows>
+                        <RootNavigation />
+                      </PlayerWindows>
                       <PerformanceOverlay />
                       <ToastHost />
                     </AppUpdateProvider>

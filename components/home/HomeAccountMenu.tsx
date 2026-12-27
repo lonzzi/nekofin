@@ -2,7 +2,6 @@ import { getNativeToolbarIcon } from '@/components/navigation/nativeToolbarIcons
 import { useAppNavigation } from '@/hooks/useAppNavigation';
 import { useMediaServers } from '@/lib/contexts/MediaServerContext';
 import { useTranslation } from '@/lib/i18n';
-import { isMacCatalyst } from '@/lib/platform';
 import { groupServerAccounts } from '@/lib/serverAccounts';
 import { getConnectionName } from '@/lib/serverConnectionNames';
 import { getConnectionPolicy, getServerConnections } from '@/lib/serverConnections';
@@ -15,7 +14,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 
 import { AccountMenu, AccountMenuAction, AccountToolbar } from './AccountMenu';
-import { MacAccountToolbar } from './MacAccountToolbar';
 
 // Keep a 4 pt inset between the avatar and the native 44 pt button.
 const AVATAR_DIAMETER = 36;
@@ -84,17 +82,14 @@ export function HomeAccountMenu({ server: account }: { server?: MediaServerInfo 
     groupServerAccounts(servers).find((group) => group.some((item) => item.id === server?.id)) ??
     [];
   const policy = server ? getConnectionPolicy(server) : null;
-  const windowToolbar = isMacCatalyst && account === undefined;
-  const Toolbar = windowToolbar ? MacAccountToolbar : AccountToolbar;
   return (
     <>
       <Stack.Screen
         options={{
           headerTintColor: theme.colors.text,
-          ...(windowToolbar ? { headerShown: false } : {}),
         }}
       />
-      <Toolbar placement="right">
+      <AccountToolbar placement="right">
         <AccountMenu
           icon={avatarIcon}
           iconRenderingMode={avatarUri || Platform.OS === 'android' ? 'original' : 'template'}
@@ -240,7 +235,7 @@ export function HomeAccountMenu({ server: account }: { server?: MediaServerInfo 
             {tr('navigation.servers')}
           </AccountMenuAction>
         </AccountMenu>
-      </Toolbar>
+      </AccountToolbar>
     </>
   );
 }

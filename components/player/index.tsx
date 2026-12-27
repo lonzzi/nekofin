@@ -156,6 +156,7 @@ export const VideoPlayer = ({
   const hideOverlaysForExit = Platform.OS === 'ios' && isExiting;
   const overlaysVisible = entryControlsVisible && !hideOverlaysForExit;
   const router = useTracedRouter('player');
+  const playerWindow = lifecycle.window;
   const mediaAdapter = useMediaAdapter();
   const { settings } = useDanmakuSettings();
   const pictureInPicture = usePictureInPicture();
@@ -1066,10 +1067,14 @@ export const VideoPlayer = ({
   useEffect(() => {
     if (!loadFailure) return;
     Alert.alert(tr('player.playbackFailed'), loadFailure, [
-      { text: tr('common.back'), style: 'cancel', onPress: () => router.back() },
+      {
+        text: tr('common.back'),
+        style: 'cancel',
+        onPress: playerWindow?.close ?? (() => router.back()),
+      },
       { text: tr('common.reload'), onPress: retryPlayback },
     ]);
-  }, [loadFailure, retryPlayback, router]);
+  }, [loadFailure, playerWindow, retryPlayback, router]);
 
   useEffect(() => {
     if (streamInfoError) {
@@ -1622,6 +1627,10 @@ export const VideoPlayer = ({
     (episodeId?: string) => {
       if (!episodeId || episodeId === itemId) return;
       activePlaybackContextRef.current = null;
+      if (playerWindow) {
+        playerWindow.selectEpisode(episodeId);
+        return;
+      }
       // Update the episode in place, retaining the native route's presentation
       // and orientation while React remounts the episode's playback state.
       router.setParams({
@@ -1632,7 +1641,7 @@ export const VideoPlayer = ({
         quality: undefined,
       });
     },
-    [itemId, router],
+    [itemId, playerWindow, router],
   );
 
   const handlePreviousEpisode = useCallback(
