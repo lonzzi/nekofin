@@ -12,15 +12,17 @@ private struct Episode: Record, Identifiable {
 
 final class PlayerEpisodeListProps: ExpoSwiftUI.ViewProps {
   @Field fileprivate var episodes: [Episode] = []
+  @Field var showArtwork = false
   @Field var currentItemId: String?
   @Field var nowPlayingLabel = ""
   let onSelectEpisode = EventDispatcher()
 }
 
-/// Inside the system sheet, reuse native rows instead of creating a React Native
+/// Reuse native rows in the inspector or sheet instead of creating a React Native
 /// host and sending visibility updates for every thumbnail.
 struct PlayerEpisodeList: ExpoSwiftUI.View {
   @ObservedObject var props: PlayerEpisodeListProps
+  @State private var artworkEnabled = false
 
   init(props: PlayerEpisodeListProps) {
     self.props = props
@@ -44,16 +46,29 @@ struct PlayerEpisodeList: ExpoSwiftUI.View {
       .scrollContentBackground(.hidden)
       .transaction { $0.animation = nil }
       .onAppear {
-        if let current = props.currentItemId, current != props.episodes.first?.id {
-          scroll.scrollTo(current, anchor: .center)
-        }
+        positionCurrentEpisode(in: scroll)
+      }
+      .onChange(of: props.currentItemId) { _ in
+        artworkEnabled = props.showArtwork
+        positionCurrentEpisode(in: scroll)
+      }
+      .onChange(of: props.showArtwork) { visible in
+        if visible { artworkEnabled = true }
       }
     }
   }
 
+  private func positionCurrentEpisode(in scroll: ScrollViewProxy) {
+    guard let current = props.currentItemId else { return }
+    scroll.scrollTo(current, anchor: current == props.episodes.first?.id ? .top : .center)
+  }
+
   private func row(_ episode: Episode, current: Bool) -> some View {
     HStack(spacing: 12) {
-      AsyncImage(url: episode.imageUrl.flatMap { URL(string: $0) }) { image in
+      // A pre-mounted list must not fetch thumbnails before its first use.
+      let url = artworkEnabled || props.showArtwork
+        ? episode.imageUrl.flatMap { URL(string: $0) } : nil
+      AsyncImage(url: url) { image in
         image.resizable().scaledToFill()
       } placeholder: {
         Image(systemName: "film").foregroundStyle(.tertiary)

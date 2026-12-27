@@ -11,6 +11,62 @@ private struct EmbeddedNavigationBarModifier: ViewModifier {
 }
 
 #if targetEnvironment(macCatalyst)
+final class PlayerInspectorProps: ExpoSwiftUI.ViewProps {
+  @Field var isPresented = false
+  let onDismiss = EventDispatcher()
+}
+
+/// The inspector belongs to a transparent host above the video. Only this host
+/// gets a trailing column, so opening a panel never resizes the player.
+struct PlayerInspector: ExpoSwiftUI.View {
+  @ObservedObject var props: PlayerInspectorProps
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  init(props: PlayerInspectorProps) {
+    self.props = props
+  }
+
+  var body: some View {
+    if #available(macCatalyst 17.0, *) {
+      GeometryReader { proxy in
+        let width = min(proxy.size.width, 460, max(340, proxy.size.width * 0.48))
+        // Keep the system inspector and navigation controller alive. Presenting
+        // a new split controller for every click stalls rendering on Catalyst.
+        Color.clear
+          .inspector(isPresented: .constant(true)) {
+            Children().inspectorColumnWidth(width)
+          }
+          .environment(\.horizontalSizeClass, .regular)
+          .frame(width: proxy.size.width)
+          .frame(width: width, alignment: .trailing)
+          .clipped()
+          .contentShape(Rectangle())
+          .offset(x: props.isPresented ? 0 : width)
+          .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: props.isPresented)
+          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+          .overlay(alignment: .leading) {
+            Color.clear
+              .frame(width: proxy.size.width - width)
+              .contentShape(Rectangle())
+              .onTapGesture { props.onDismiss() }
+              .accessibilityHidden(true)
+          }
+          .accessibilityHidden(!props.isPresented)
+          .allowsHitTesting(props.isPresented)
+      }
+      .ignoresSafeArea(.container)
+    } else {
+      Color.clear
+    }
+  }
+}
+
+private struct DismissInspectorModifier: ViewModifier {
+  func body(content: Content) -> some View {
+    content.keyboardShortcut(.cancelAction)
+  }
+}
+
 private struct LibraryMenuEntry: Record {
   @Field var title = ""
   @Field var subtitle = ""
@@ -87,6 +143,11 @@ public class NativeLayoutModule: Module {
     Name("NativeLayout")
 
     OnCreate {
+      #if targetEnvironment(macCatalyst)
+      ViewModifierRegistry.register("nekofinDismissInspector") { _, _, _ in
+        DismissInspectorModifier()
+      }
+      #endif
       ViewModifierRegistry.register("nekofinEmbeddedNavigationBar") { _, _, _ in
         EmbeddedNavigationBarModifier()
       }
@@ -136,6 +197,7 @@ public class NativeLayoutModule: Module {
     }
 
     View(PlayerEpisodeList.self)
+    View(PlayerInspector.self)
 
     View(PlayerToolbarView.self) {
       Events("onBack", "onMouseMove", "onMenuTracking")

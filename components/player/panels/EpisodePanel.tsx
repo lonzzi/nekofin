@@ -39,6 +39,7 @@ import { Platform, StyleSheet, View, type NativeSyntheticEvent } from 'react-nat
 
 export type EpisodePanelProps = {
   episodes: readonly MediaItem[];
+  showArtwork?: boolean;
   currentItemId?: string | null;
   onSelectEpisode: (episodeId: string) => void;
 };
@@ -55,6 +56,7 @@ type EpisodeRowModel = {
 const MacEpisodeList = isMacCatalyst
   ? requireNativeView<{
       episodes: EpisodeRowModel[];
+      showArtwork: boolean;
       currentItemId?: string | null;
       nowPlayingLabel: string;
       onSelectEpisode: (event: NativeSyntheticEvent<{ id: string }>) => void;
@@ -221,7 +223,12 @@ function EpisodeEmptyState() {
   );
 }
 
-export function EpisodePanel({ episodes, currentItemId, onSelectEpisode }: EpisodePanelProps) {
+export const EpisodePanel = memo(function EpisodePanel({
+  episodes,
+  currentItemId,
+  onSelectEpisode,
+  showArtwork = true,
+}: EpisodePanelProps) {
   const { t: tr } = useTranslation();
   const mediaAdapter = useMediaAdapter();
   const rows = useMemo<EpisodeRowModel[]>(
@@ -254,6 +261,7 @@ export function EpisodePanel({ episodes, currentItemId, onSelectEpisode }: Episo
   if (MacEpisodeList) {
     return (
       <MacEpisodeList
+        showArtwork={showArtwork}
         episodes={rows}
         currentItemId={currentItemId}
         nowPlayingLabel={tr('player.nowPlaying')}
@@ -269,7 +277,7 @@ export function EpisodePanel({ episodes, currentItemId, onSelectEpisode }: Episo
       onSelectEpisode={onSelectEpisode}
     />
   );
-}
+});
 
 function MobileEpisodeList({
   rows,

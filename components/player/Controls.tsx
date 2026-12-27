@@ -1,4 +1,5 @@
 import { isMacCatalyst } from '@/lib/platform';
+import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { BottomControls } from './BottomControls';
@@ -13,41 +14,51 @@ import { usePlayer } from './PlayerContext';
 import { SeekPreview } from './SeekPreview';
 import { TopControls } from './TopControls';
 
+function EpisodePage() {
+  const { playback, panels } = usePlayer();
+  const active = panels.active?.key === 'episodes';
+  if (!active && !playback.episodes.length) return null;
+
+  return (
+    <EpisodePanel
+      currentItemId={playback.currentItem?.id}
+      episodes={playback.episodes}
+      onSelectEpisode={panels.onEpisodeSelect}
+      showArtwork={active}
+    />
+  );
+}
+
+function SearchPage() {
+  const { panels } = usePlayer();
+  return (
+    <DanmakuSearchPanel
+      ref={panels.searchRef}
+      onCommentsLoaded={panels.onCommentsLoaded}
+      onLoaded={panels.onDismiss}
+      onNavigationChange={panels.onSearchNavigationChange}
+    />
+  );
+}
+
+// Playback ticks should update the data consumed by a page without asking
+// SwiftUI to lay out the entire navigation stack and toolbar again.
+const PanelHost = memo(PlayerPanelHost);
+const pages = {
+  episodes: <EpisodePage />,
+  danmaku: <DanmakuPanel />,
+  danmakuSearch: <SearchPage />,
+};
+
 export function Controls() {
-  const { playback, controls, panels } = usePlayer();
+  const { controls, panels } = usePlayer();
   const { isLocked, isPanelOpen, showControls } = controls;
   if (!controls.overlaysVisible) return null;
-
-  const panelContent = (() => {
-    switch (panels.active?.key) {
-      case 'episodes':
-        return (
-          <EpisodePanel
-            currentItemId={playback.currentItem?.id}
-            episodes={playback.episodes}
-            onSelectEpisode={panels.onEpisodeSelect}
-          />
-        );
-      case 'danmaku':
-        return <DanmakuPanel onSearch={panels.onSearch} />;
-      case 'danmakuSearch':
-        return (
-          <DanmakuSearchPanel
-            ref={panels.searchRef}
-            onCommentsLoaded={panels.onCommentsLoaded}
-            onLoaded={panels.onDismiss}
-            onNavigationChange={panels.onSearchNavigationChange}
-          />
-        );
-      default:
-        return null;
-    }
-  })();
 
   return (
     <>
       <View
-        // Keep the native toolbar mounted when the sheet changes accessibility.
+        // Keep the native toolbar mounted when a panel changes accessibility.
         collapsable={!isMacCatalyst}
         accessibilityElementsHidden={isPanelOpen}
         importantForAccessibility={isPanelOpen ? 'no-hide-descendants' : 'auto'}
@@ -71,14 +82,14 @@ export function Controls() {
         </View>
         <LockControls />
       </View>
-      <PlayerPanelHost
+      <PanelHost
         onBack={panels.canGoBack ? panels.onBack : undefined}
         onDismiss={panels.onDismiss}
         title={panels.title}
+        page={panels.active?.key}
+        pages={pages}
         visible={isPanelOpen}
-      >
-        {panelContent}
-      </PlayerPanelHost>
+      />
     </>
   );
 }

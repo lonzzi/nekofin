@@ -1,9 +1,14 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 
+import type { PlayerPanelRoute } from './playerPanelRoute';
+
+type PanelKey = PlayerPanelRoute['key'];
+
 export type PlayerPanelHostProps = {
   visible: boolean;
   title: string;
-  children: ReactNode;
+  page?: PanelKey;
+  pages: Record<PanelKey, ReactNode>;
   onDismiss: () => void;
   onBack?: () => void;
   testID?: string;
@@ -13,12 +18,14 @@ export type PlayerPanelHostProps = {
 export function usePlayerPanelPresentation({
   visible,
   title,
-  children,
+  page,
+  pages,
   onBack,
 }: PlayerPanelHostProps) {
-  const last = useRef({ title, children, onBack });
+  const children = page ? pages[page] : null;
+  const last = useRef({ title, page, children, onBack });
   useEffect(() => {
-    if (visible) last.current = { title, children, onBack };
-  }, [visible, title, children, onBack]);
-  return visible ? { title, children, onBack } : last.current;
+    if (visible) last.current = { title, page, children, onBack };
+  }, [visible, title, page, children, onBack]);
+  return visible ? { title, page, children, onBack } : last.current;
 }

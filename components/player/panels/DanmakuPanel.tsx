@@ -18,13 +18,9 @@ import {
   useDanmakuSettings,
 } from '@/lib/contexts/DanmakuSettingsContext';
 import { t as tr, useTranslation } from '@/lib/i18n';
-import { useCallback } from 'react';
+import { memo, useCallback } from 'react';
 
-import { usePlayer } from '../PlayerContext';
-
-type DanmakuPanelProps = {
-  onSearch: () => void;
-};
+import { usePlayer, type PlayerPlaybackState } from '../PlayerContext';
 
 const densityProfiles = [
   {
@@ -107,18 +103,40 @@ const modeFilters = [
   },
 ];
 
-export function DanmakuPanel({ onSearch }: DanmakuPanelProps) {
+export function DanmakuPanel() {
+  const { playback, panels } = usePlayer();
+  return (
+    <DanmakuForm
+      onSearch={panels.onSearch}
+      commentCount={playback.danmakuComments.length}
+      danmakuEpisodeInfo={playback.danmakuEpisodeInfo}
+      danmakuTracks={playback.danmakuTracks}
+      danmakuSelection={playback.danmakuSelection}
+      onDanmakuSelectionChange={playback.onDanmakuSelectionChange}
+      danmakuFailedSources={playback.danmakuFailedSources}
+    />
+  );
+}
+
+type DanmakuFormProps = { onSearch: () => void; commentCount: number } & Pick<
+  PlayerPlaybackState,
+  | 'danmakuEpisodeInfo'
+  | 'danmakuTracks'
+  | 'danmakuSelection'
+  | 'onDanmakuSelectionChange'
+  | 'danmakuFailedSources'
+>;
+
+const DanmakuForm = memo(function DanmakuForm({
+  onSearch,
+  commentCount,
+  danmakuEpisodeInfo,
+  danmakuTracks,
+  danmakuSelection,
+  onDanmakuSelectionChange,
+  danmakuFailedSources,
+}: DanmakuFormProps) {
   const { t: tr } = useTranslation();
-  const {
-    playback: {
-      danmakuComments,
-      danmakuEpisodeInfo,
-      danmakuTracks,
-      danmakuSelection,
-      onDanmakuSelectionChange,
-      danmakuFailedSources,
-    },
-  } = usePlayer();
   const { settings, setSettings } = useDanmakuSettings();
 
   const updateSetting = useCallback(
@@ -139,8 +157,8 @@ export function DanmakuPanel({ onSearch }: DanmakuPanelProps) {
 
   const matchDescription = danmakuEpisodeInfo
     ? `${danmakuEpisodeInfo.animeTitle} · ${danmakuEpisodeInfo.episodeTitle}`
-    : danmakuComments.length > 0
-      ? tr('danmaku.loadedCount', { count: danmakuComments.length })
+    : commentCount > 0
+      ? tr('danmaku.loadedCount', { count: commentCount })
       : tr('danmaku.noMatchForVideo');
 
   return (
@@ -296,4 +314,4 @@ export function DanmakuPanel({ onSearch }: DanmakuPanelProps) {
       </NativeSettingsSection>
     </NativeSettingsForm>
   );
-}
+});
