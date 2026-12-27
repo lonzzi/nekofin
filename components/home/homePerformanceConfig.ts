@@ -36,8 +36,11 @@ export const HOME_CAROUSEL_IMAGE_WIDTHS = {
   hero: 1000,
 } as const;
 
-// The native resize layer applies the same desktop limits during a live drag.
-export function getCarouselHeight(width: number, height: number, desktop: boolean) {
-  const preferred = desktop ? Math.max(248, width * 0.5) : Math.max(220, width * 0.45);
-  return Math.round(Math.min(desktop ? 480 : 400, preferred, height * (desktop ? 0.55 : 0.48)));
+// Also passed to the native layer while React renders ahead of a window resize.
+export const DESKTOP_CAROUSEL_HEIGHT_RATIO = 0.6;
+
+export function getCarouselHeight(width: number, viewportHeight: number, desktop: boolean) {
+  if (desktop) return Math.round(viewportHeight * DESKTOP_CAROUSEL_HEIGHT_RATIO);
+
+  return Math.round(Math.min(400, Math.max(220, width * 0.45), viewportHeight * 0.48));
 }

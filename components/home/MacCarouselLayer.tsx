@@ -1,4 +1,7 @@
-import { HOME_CAROUSEL_IMAGE_WIDTHS } from '@/components/home/homePerformanceConfig';
+import {
+  DESKTOP_CAROUSEL_HEIGHT_RATIO,
+  HOME_CAROUSEL_IMAGE_WIDTHS,
+} from '@/components/home/homePerformanceConfig';
 import { ItemImage } from '@/components/ItemImage';
 import { isMacCatalyst } from '@/lib/platform';
 import { requireNativeView } from 'expo';
@@ -7,9 +10,9 @@ import { StyleSheet, type ViewProps } from 'react-native';
 
 type LayerProps = ViewProps &
   (
-    | { part: 'artwork'; imageAspect: number }
+    | { part: 'artwork'; imageAspect: number; heightRatio: number }
     | { part: 'pagination' }
-    | { part: 'body'; headerHeight: number }
+    | { part: 'body'; headerHeight: number; heightRatio: number }
   );
 
 export const MacCarouselLayer = isMacCatalyst
@@ -21,7 +24,12 @@ export function MacCarouselBody({
   ...props
 }: ViewProps & { headerHeight?: number }) {
   return MacCarouselLayer ? (
-    <MacCarouselLayer {...props} part="body" headerHeight={headerHeight} />
+    <MacCarouselLayer
+      {...props}
+      part="body"
+      headerHeight={headerHeight}
+      heightRatio={DESKTOP_CAROUSEL_HEIGHT_RATIO}
+    />
   ) : null;
 }
 
@@ -31,7 +39,12 @@ function MacArtwork({ style, onLoad, ...props }: ComponentProps<typeof ItemImage
   const [aspect, setAspect] = useState(16 / 9);
   if (!MacCarouselLayer) return null;
   return (
-    <MacCarouselLayer part="artwork" imageAspect={aspect} style={styles.frame}>
+    <MacCarouselLayer
+      part="artwork"
+      imageAspect={aspect}
+      heightRatio={DESKTOP_CAROUSEL_HEIGHT_RATIO}
+      style={styles.frame}
+    >
       <ItemImage
         {...props}
         style={[style, styles.canvas]}

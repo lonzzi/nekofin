@@ -185,6 +185,9 @@ public class NativeLayoutModule: Module {
       Prop("headerHeight") { (view: CarouselLayerView, height: CGFloat) in
         view.headerHeight = height
       }
+      Prop("heightRatio") { (view: CarouselLayerView, ratio: CGFloat) in
+        view.heightRatio = ratio
+      }
       Prop("imageAspect") { (view: CarouselLayerView, aspect: CGFloat) in
         view.imageAspect = aspect
       }

@@ -79,6 +79,7 @@ final class CarouselLayerView: ExpoView {
   private weak var viewport: WindowViewport?
   var part: CarouselPart = .artwork { didSet { setNeedsLayout() } }
   var headerHeight: CGFloat = 0 { didSet { setNeedsLayout() } }
+  var heightRatio: CGFloat? { didSet { setNeedsLayout() } }
   var imageAspect: CGFloat = 16.0 / 9.0 { didSet { setNeedsLayout() } }
 
   override func didMoveToWindow() {
@@ -102,10 +103,10 @@ final class CarouselLayerView: ExpoView {
     if let viewport, viewport.isBuffered {
       let left = convert(CGPoint.zero, to: viewport).x
       let width = viewport.bounds.width - left
-      if width > 0 {
-        visible.width = width
-        // Match getCarouselHeight while React still has the buffered dimensions.
-        visible.height = min(height, 480, max(248, visible.width * 0.5), viewport.bounds.height * 0.55)
+      if width > 0 { visible.width = width }
+      if let heightRatio {
+        // Don't expose space above the image while waiting for a larger React surface.
+        visible.height = min(height, (viewport.bounds.height * heightRatio).rounded())
       }
     }
     let dx = (visible.width - size.width) / 2
