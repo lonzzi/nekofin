@@ -65,7 +65,10 @@ jobs:
       - name: Build Windows app
         env:
           EXPO_PUBLIC_DANDANPLAY_API_URL: ${{ secrets.EXPO_PUBLIC_DANDANPLAY_API_URL }}
-        run: npm --prefix desktop run build
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          npm --prefix desktop pkg set "version=$env:VERSION"
+          npm --prefix desktop run build
       - name: Package and verify Setup and Portable
         shell: pwsh
         env:

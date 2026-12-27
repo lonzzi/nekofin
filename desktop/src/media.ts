@@ -135,6 +135,7 @@ export async function negotiateStream(
   }
   return {
     url: info.url,
+    sessionId: info.sessionId,
     subtitleBurnIn,
     mediaSource: info.mediaSource,
     bitrateLimit: enableTranscoding ? maxBitrate : undefined,

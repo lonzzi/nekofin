@@ -18,6 +18,11 @@ export APP_VARIANT=macos EXPO_USE_PRECOMPILED_MODULES=0 COCOAPODS_DISABLE_STATS=
 
 # Prebuild, Pods and the Catalyst-only dependencies stay out of the mobile checkout.
 cd "$root"
+if [[ "$mode" == --dmg ]]; then
+  version="${NEKOFIN_DESKTOP_VERSION:-$(node -p "require('./package.json').version")}"
+  [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?$ ]] || exit 2
+  export NEKOFIN_RELEASE_TAG="v$version"
+fi
 rsync -a --delete --exclude=node_modules --exclude=build --exclude=.gradle \
   app assets components config constants hooks lib modules patches plugins services types updates \
   app.config.ts bun.lock fingerprint.config.js metro.config.js package.json tsconfig.json "$work/src/"
@@ -73,8 +78,6 @@ xcodebuild -workspace ios/nekofin.xcworkspace -scheme nekofin -configuration Rel
 built="$work/DerivedData/Build/Products/Release-maccatalyst/nekofin.app"
 if [[ "$mode" == --dmg ]]; then
   # Package the build without launching or replacing a running copy.
-  version="${NEKOFIN_DESKTOP_VERSION:-$(node -p "require('./package.json').version")}"
-  [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?$ ]] || exit 2
   out="${NEKOFIN_DIST_DIR:-$base/dist}"
   mkdir -p "$out"
   stage=$(mktemp -d "$work/tmp/dmg.XXXXXXXX")

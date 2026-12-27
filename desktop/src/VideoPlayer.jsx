@@ -1,6 +1,7 @@
 import Player from '@/app/player/index';
 import { PlayerContext } from '@/components/player/PlayerContext';
 import { ContentDimensionsProvider } from '@/hooks/useContentDimensions';
+import { usePlaybackSync } from '@/hooks/usePlaybackSync';
 import { usePlayerSeekSettings } from '@/hooks/usePlayerSeekSettings';
 import { t } from '@/lib/i18n';
 import React, { useCallback, useEffect, useReducer, useRef, useState } from 'react';
@@ -42,6 +43,32 @@ function useFade(visible) {
     return () => animation.stop();
   }, [visible, opacity]);
   return { value: opacity };
+}
+
+// The shared hook handles throttling, stop reporting and invalidating resume
+// rows. Keep the last decoded position while mpv is buffering or replacing a file.
+function PlaybackProgress({ server, video, state }) {
+  const position = useSharedValue(state.position);
+  const wasPlaying = useRef(null);
+  const { syncPlaybackStart, syncPlaybackProgress } = usePlaybackSync({
+    currentServer: server,
+    itemDetail: video.detail,
+    currentTime: position,
+    playSessionId: video.sessionId,
+    mediaSourceId: video.choice.mediaSourceId,
+  });
+  useEffect(() => {
+    if (state.buffering) return;
+    const first = wasPlaying.current === null;
+    const changed = wasPlaying.current !== state.playing;
+    const moved = position.value !== state.position;
+    position.value = state.position;
+    wasPlaying.current = state.playing;
+    if (first) syncPlaybackStart(state.position);
+    else if (changed || moved)
+      syncPlaybackProgress(state.position, !state.playing, { force: changed });
+  }, [position, state, syncPlaybackProgress, syncPlaybackStart]);
+  return null;
 }
 
 export function VideoPlayer({ request, session, close, changeEpisode }) {
@@ -88,7 +115,20 @@ export function VideoPlayer({ request, session, close, changeEpisode }) {
     [id, seek],
   );
   manualSeek.current = useSegmentSkipping(session, video?.detail, state, command);
-  const mpv = useMpvTracks({ id, session, video, setVideo, state, command, notify, seek });
+  const replaceVideo = useCallback((next) => {
+    setState(initial);
+    setVideo(next);
+  }, []);
+  const mpv = useMpvTracks({
+    id,
+    session,
+    video,
+    setVideo: replaceVideo,
+    state,
+    command,
+    notify,
+    seek,
+  });
   const { receiveTracks } = mpv;
   const dismissMenu = useCallback(() => {
     setMenu(null);
@@ -345,6 +385,14 @@ export function VideoPlayer({ request, session, close, changeEpisode }) {
           </Pressable>
         ) : (
           <>
+            {!!video?.sessionId && state.frames > 0 && !request.probe && !request.preview && (
+              <PlaybackProgress
+                key={video.sessionId}
+                server={session.server}
+                video={video}
+                state={state}
+              />
+            )}
             {dm.overlay}
             {(state.buffering || mpv.busy) && (
               <ActivityIndicator

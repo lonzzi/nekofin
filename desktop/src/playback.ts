@@ -58,7 +58,7 @@ export async function prepareVideo(
   const raw = detail.raw as { MediaSources?: RawMediaSource[] };
   const sources = (raw?.MediaSources ?? []).map(mapMediaSource);
   const requested = sources.length ? resolvePlaybackSelection(sources, options, defaults) : options;
-  const { url, mediaSource, bitrateLimit, subtitleBurnIn } = await negotiateStream(
+  const { url, sessionId, mediaSource, bitrateLimit, subtitleBurnIn } = await negotiateStream(
     session,
     detail,
     requested,
@@ -89,6 +89,7 @@ export async function prepareVideo(
   testServer?.report(3);
   return {
     url,
+    sessionId,
     title: detail.name,
     detail,
     source,

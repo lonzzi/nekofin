@@ -12,7 +12,7 @@ import { useMediaAdapter } from '@/hooks/useMediaAdapter';
 import { useOpenPlayer } from '@/hooks/useOpenPlayer';
 import { useMediaServers } from '@/lib/contexts/MediaServerContext';
 import { useTranslation } from '@/lib/i18n';
-import { isMacCatalyst } from '@/lib/platform';
+import { isDesktop } from '@/lib/platform';
 import { useAppTheme } from '@/lib/theme';
 import { ImageUrlInfo } from '@/lib/utils/image';
 import { rememberDetailArtwork } from '@/services/media/detailArtwork';
@@ -55,7 +55,9 @@ import { ServerSourceLabel } from './ServerSourceLabel';
 
 export { getSubtitle } from './cardHelpers';
 
-const playButtonSize = isMacCatalyst ? 56 : 48;
+const { button: playButtonSize, icon: playIconSize } = isDesktop
+  ? { button: 56, icon: 34 }
+  : { button: 48, icon: 27 };
 
 const CARD_CONTEXT_MENU_IOS_PROPS = {
   shouldPreventLongPressGestureFromPropagating: false,
@@ -262,7 +264,7 @@ export const EpisodeCard = React.memo(function EpisodeCard({
                 pointerEvents="none"
               >
                 <View style={styles.playButtonInner}>
-                  <Ionicons name="play" size={isMacCatalyst ? 34 : 27} color="#fff" />
+                  <Ionicons name="play" size={playIconSize} color="#fff" />
                 </View>
               </BlurView>
             )}
