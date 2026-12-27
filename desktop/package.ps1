@@ -70,30 +70,45 @@ try {
                     $clip.Write($frame, 0, $frame.Length)
                 }
             } finally { $clip.Dispose() }
-            $log = "$stage\playback.log"
-            $app = Start-Process "$installed\Nekofin.exe" '--verify-package' -WorkingDirectory $stage -RedirectStandardOutput $log -PassThru
+            Write-Host 'Setup and Portable payloads verified. Starting playback.'
+            $start = [Diagnostics.ProcessStartInfo]::new("$installed\Nekofin.exe", '--verify-package')
+            $start.WorkingDirectory = $stage.FullName
+            $start.UseShellExecute = $false
+            $start.RedirectStandardOutput = $true
+            $app = [Diagnostics.Process]::Start($start)
             try {
                 $deadline = [DateTime]::UtcNow.AddSeconds(45)
+                $played = $closed = $false
                 do {
-                    if ($app.WaitForExit(500)) { throw "App exited during startup ($($app.ExitCode))" }
-                    $status = [string](Get-Content $log -Raw)
-                    if ($status.Contains('Test failed')) { throw 'Playback failed' }
-                    if ([DateTime]::UtcNow -gt $deadline) { throw 'Playback timed out' }
-                } until ($status.Contains('Playback verified') -and $status.Contains('Embedded player closed'))
+                    $line = $app.StandardOutput.ReadLineAsync()
+                    $remaining = $deadline - [DateTime]::UtcNow
+                    if ($remaining.Ticks -le 0 -or !$line.Wait($remaining)) { throw 'Playback timed out' }
+                    $message = $line.Result
+                    if ($null -eq $message) { throw 'App exited before playback verification' }
+                    Write-Host $message
+                    switch ($message) {
+                        'Test failed' { throw 'Playback failed' }
+                        'Playback verified' { $played = $true }
+                        'Embedded player closed' { $closed = $true }
+                    }
+                } until ($played -and $closed)
                 $app.Refresh()
                 if (!$app.MainWindowHandle -or !$app.Responding) { throw 'Main window did not respond after playback' }
             } finally {
-                Get-Content $log
                 if (!$app.HasExited) {
                     $null = $app.CloseMainWindow()
                     if (!$app.WaitForExit(5000)) { $app.Kill(); $app.WaitForExit() }
                 }
+                $app.Dispose()
             }
         } finally {
             $uninstall = Start-Process "$installed\unins000.exe" $silent -Wait -PassThru
             if ($uninstall.ExitCode -or (Test-Path "$installed\Nekofin.exe")) { throw 'Uninstall failed' }
         }
     }
+} catch {
+    Write-Host $_.ScriptStackTrace
+    throw
 } finally {
     Remove-Item $stage.FullName -Recurse -Force
 }
