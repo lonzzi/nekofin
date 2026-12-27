@@ -23,11 +23,27 @@ const msbuild = execFileSync(
 if (!msbuild) throw new Error('Install Visual Studio with MSVC v143 and a Windows 11 SDK.');
 
 const windows = path.join(__dirname, 'windows');
+// MSBuild checks the generated bindings byte for byte, including line endings.
+// Regenerate them with the CLI pinned in this checkout before the check runs.
+const solution = 'windows\\Nekofin.sln';
+execFileSync(
+  process.execPath,
+  [
+    path.join(__dirname, 'node_modules', 'react-native', 'cli.js'),
+    'autolink-windows',
+    '--no-telemetry',
+    '--sln',
+    solution,
+    '--proj',
+    'windows\\Nekofin\\Nekofin.vcxproj',
+  ],
+  { cwd: __dirname, stdio: 'inherit' },
+);
 require('./mpv.cjs')();
 const result = spawnSync(
   msbuild,
   [
-    'windows\\Nekofin.sln',
+    solution,
     '/restore',
     '/m:4',
     '/nologo',
