@@ -40,7 +40,7 @@ import { useCallback, useMemo, useState, type ComponentProps, type PropsWithChil
 import { Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { isLibraryHome, tabletDestinationKey, tabletDestinations } from './tabletDestinations';
+import { tabletDestinationKey, tabletDestinations } from './tabletDestinations';
 import { TabletSidebarContext } from './TabletSidebarContext';
 import { useSidebarServers } from './useSidebarServers';
 
@@ -127,7 +127,7 @@ function SplitNavigation({ children }: PropsWithChildren) {
               }}
               modifiers={[
                 listStyle('sidebar'),
-                ...(isMacCatalyst && isLibraryHome(segments)
+                ...(isMacCatalyst
                   ? [embeddedNavigationBar()]
                   : [navigationTitle('NekoFin'), navigationBarTitleDisplayMode('large')]),
                 navigationSplitViewColumnWidth({ min: 260, ideal: 280, max: 320 }),

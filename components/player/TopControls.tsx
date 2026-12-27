@@ -13,7 +13,6 @@ import { Pressable, StyleSheet, Text, View, type ViewProps } from 'react-native'
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { playerWindowAspect } from './playbackInfo';
 import { usePlayer } from './PlayerContext';
 import { PlayerGlassSurface } from './PlayerGlassSurface';
 import { useOverlayInsets } from './useOverlayInsets';
@@ -22,9 +21,6 @@ const MacPlayerToolbar = isMacCatalyst
   ? requireNativeView<
       ViewProps & {
         playerTitle: string;
-        videoAspect: number;
-        fitLabel: string;
-        restoreLabel: string;
         onMouseMove: () => void;
         backLabel: string;
         controlsVisible: boolean;
@@ -50,8 +46,9 @@ export function TopControls() {
   const goToDestination = useAppNavigation();
   const { t: tr } = useTranslation();
   const {
-    playback: { title, danmakuComments, hdrState, playbackSourceInfo, aspectRatio },
+    playback: { title, danmakuComments, hdrState },
     controls,
+    panels,
   } = usePlayer();
 
   const handleBackPress = () => {
@@ -85,13 +82,10 @@ export function TopControls() {
       pointerEvents="none"
       style={StyleSheet.absoluteFill}
       playerTitle={playerTitle}
-      videoAspect={playerWindowAspect(aspectRatio, playbackSourceInfo)}
-      fitLabel={tr('player.fitWindow')}
-      restoreLabel={tr('player.restoreWindow')}
       onMouseMove={handleMouseMove}
       backLabel={tr('common.back')}
-      controlsVisible={showControls && !isLocked && !isPanelOpen}
-      onBack={handleBackPress}
+      controlsVisible={showControls && !isLocked}
+      onBack={isPanelOpen ? panels.onDismiss : handleBackPress}
     />
   );
 }

@@ -12,7 +12,11 @@ import {
   SettingsSubtitle,
   SettingsTitle,
 } from '@/components/ui/SettingsVisual';
-import { defaultSettings, useDanmakuSettings } from '@/lib/contexts/DanmakuSettingsContext';
+import {
+  defaultSettings,
+  isDanmakuBold,
+  useDanmakuSettings,
+} from '@/lib/contexts/DanmakuSettingsContext';
 import { useDanmakuSources } from '@/lib/contexts/DanmakuSourcesContext';
 import { useTranslation } from '@/lib/i18n';
 import { useRouter } from 'expo-router';
@@ -102,6 +106,11 @@ export default function DanmakuSettingsScreen() {
             step={1 / FONT_SIZE_RANGE}
             onValueChange={(value) => updateSetting('fontSize', mapSliderToFontSize(value))}
             formatValue={(value) => `${mapSliderToFontSize(value)}px`}
+          />
+          <NativeSettingsSwitch
+            title={<SettingsTitle>{tr('danmaku.bold')}</SettingsTitle>}
+            value={isDanmakuBold(settings.fontWeight)}
+            onValueChange={(enabled) => updateSetting('fontWeight', enabled ? '700' : '400')}
           />
           <NativeSettingsSlider
             title={<SettingsTitle>{tr('danmaku.displayArea')}</SettingsTitle>}

@@ -48,6 +48,10 @@ export const defaultSettings: DanmakuSettingsType = {
   fontWeight: '700',
 };
 
+export function isDanmakuBold(weight: DanmakuSettingsType['fontWeight']) {
+  return weight === 'bold' || Number(weight) >= 700;
+}
+
 const LEGACY_DISABLED_SOURCE_FILTER = 15;
 const SUPPORTED_FONT_WEIGHTS = new Set([
   'normal',

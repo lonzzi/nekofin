@@ -210,10 +210,9 @@ function EpisodeEmptyState() {
   );
 }
 
-export function EpisodePanel({ episodes, currentItemId, onSelectEpisode }: EpisodePanelProps) {
-  const { t: tr } = useTranslation();
+export function useEpisodeRows(episodes: readonly MediaItem[]) {
   const mediaAdapter = useMediaAdapter();
-  const rows = useMemo<EpisodeRowModel[]>(
+  return useMemo<EpisodeRowModel[]>(
     () =>
       episodes.map((episode) => {
         const seasonEpisode = [
@@ -238,6 +237,11 @@ export function EpisodePanel({ episodes, currentItemId, onSelectEpisode }: Episo
       }),
     [episodes, mediaAdapter],
   );
+}
+
+export function EpisodePanel({ episodes, currentItemId, onSelectEpisode }: EpisodePanelProps) {
+  const { t: tr } = useTranslation();
+  const rows = useEpisodeRows(episodes);
   const initialTargetId = rows.some((row) => row.id === currentItemId) ? currentItemId : null;
   const scrollTarget = useNativeState<string | null>(initialTargetId ?? null);
   const handlePanelAppear = useCallback(() => {

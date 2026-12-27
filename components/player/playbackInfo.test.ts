@@ -6,7 +6,6 @@ import {
   derivePlaybackInfoSummary,
   derivePlaybackSourceInfo,
   playbackCacheDetails,
-  playerWindowAspect,
 } from './playbackInfo';
 
 const source = {
@@ -18,29 +17,6 @@ const source = {
 };
 
 afterEach(() => i18n.changeLanguage('zh-Hans'));
-
-describe('Mac player window aspect', () => {
-  it('uses the video stream dimensions and respects explicit MPV aspect overrides', () => {
-    const info = derivePlaybackSourceInfo('https://test/stream', source);
-    expect(playerWindowAspect('fit', info)).toBe(16 / 9);
-    expect(playerWindowAspect('4:3', info)).toBe(4 / 3);
-    expect(playerWindowAspect('16:9')).toBe(16 / 9);
-  });
-
-  it('uses the display ratio of anamorphic video instead of its stored frame size', () => {
-    const info = derivePlaybackSourceInfo('https://test/stream', {
-      MediaStreams: [{ Type: 'Video', Width: 720, Height: 576, AspectRatio: '16:9' }],
-    });
-    expect(playerWindowAspect('fit', info)).toBe(16 / 9);
-    expect(playerWindowAspect('fill', { ...info, sourceAspectRatio: '2.39' })).toBe(2.39);
-    expect(playerWindowAspect('fit', { ...info, sourceAspectRatio: '4:0' })).toBe(720 / 576);
-  });
-
-  it('disables window fitting without usable dimensions', () => {
-    expect(playerWindowAspect('fit')).toBe(0);
-    expect(playerWindowAspect('fit', { method: 'pending', sourceHeight: 0 })).toBe(0);
-  });
-});
 
 describe('actual playback information', () => {
   it('distinguishes active requests, resident bytes and estimated contiguous prefetch', () => {

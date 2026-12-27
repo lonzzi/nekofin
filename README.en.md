@@ -77,7 +77,7 @@ bun run macos
 
 This experimental Mac Catalyst build uses the iPad interface and MPV player. The first run installs dependencies and compiles the native modules in `~/workspace/Codex/nekofin-macos/work`, then opens `~/workspace/Codex/nekofin-macos/nekofin.app`. You can reopen it directly without Metro. Run the command again to pick up source changes. The app uses a local ad hoc signature and stores accounts and preferences separately from mobile builds.
 
-Press Space to pause or resume playback. Use the left and right arrow keys to skip backward or forward, or click the timeline to seek. In windowed mode, use **Fit Window to Video** on the right of the title bar to match the video’s aspect ratio without cropping. Click again to restore the window size.
+Press Space to pause or resume playback. Use the left and right arrow keys to skip backward or forward, or click the timeline to seek. By default, the player fits the entire picture inside the current window and preserves its aspect ratio.
 
 ### Run checks
 

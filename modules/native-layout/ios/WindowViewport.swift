@@ -36,8 +36,7 @@ public final class WindowViewport: UIView {
     settle = nil
 
     let scene = window?.windowScene
-    // Keep video controls aligned to the picture. Fullscreen transitions,
-    // zoom and the player's fit-to-video command also need exact bounds.
+    // Keep the player, zoom and fullscreen transitions at their exact bounds.
     let margin = CGSize(width: 160, height: 100)
     if previous == .zero || surface.bounds.isEmpty || scene?.isFullScreen == true
       || scene?.titlebar?.toolbar?.delegate is PlayerToolbarView

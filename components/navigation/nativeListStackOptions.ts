@@ -1,4 +1,5 @@
 import { useTranslation } from '@/lib/i18n';
+import { isMacCatalyst } from '@/lib/platform';
 import { useAppTheme } from '@/lib/theme';
 import { isLiquidGlassAvailable } from 'expo-glass-effect';
 import { createElement, useContext } from 'react';
@@ -17,6 +18,11 @@ export function useNativeListStackOptions(backgroundColor: string) {
   const ios = Platform.OS === 'ios';
   const sidebar = useTabletSidebar();
   const chrome = useContext(TabletChromeContext);
+  const sidebarLabel = tr(
+    isMacCatalyst && !sidebar?.isCollapsed
+      ? 'navigation.collapseSidebar'
+      : 'navigation.showSidebar',
+  );
   return {
     ...platformHeaderOptions,
     ...nativeStatusBarOptions(theme.isDark),
@@ -32,17 +38,17 @@ export function useNativeListStackOptions(backgroundColor: string) {
             createElement(TabletHeaderTitle, { tintColor }, children),
         }
       : {}),
-    ...(ios && sidebar?.isCollapsed
+    ...(ios && sidebar && (isMacCatalyst || sidebar.isCollapsed)
       ? {
           // Keep the native back button when a pushed screen also offers the sidebar.
           headerBackVisible: true,
           unstable_headerLeftItems: () => [
             {
               type: 'button' as const,
-              label: tr('navigation.showSidebar'),
-              accessibilityLabel: tr('navigation.showSidebar'),
+              label: sidebarLabel,
+              accessibilityLabel: sidebarLabel,
               icon: { type: 'sfSymbol' as const, name: 'sidebar.left' as const },
-              onPress: sidebar.showSidebar,
+              onPress: isMacCatalyst ? sidebar.toggleSidebar : sidebar.showSidebar,
             },
           ],
         }

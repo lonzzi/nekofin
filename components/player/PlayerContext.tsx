@@ -139,6 +139,7 @@ export type PlayerPanelsState = {
   canGoBack: boolean;
   searchRef: RefObject<DanmakuSearchPanelRef | null>;
   onBack: () => void;
+  onMenuAction: (index: number) => void;
   onDismiss: () => void;
   onEpisodeSelect: (episodeId: string) => void;
   onSearch: () => void;

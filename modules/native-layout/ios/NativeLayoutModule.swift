@@ -38,6 +38,7 @@ private final class LibraryToolbarView: ExpoView, NSToolbarDelegate {
     sidebar.target = self
     sidebar.action = #selector(toggleLibrarySidebar)
     account.autovalidates = false
+    account.showsIndicator = false
     return toolbar
   }()
 
@@ -162,17 +163,10 @@ public class NativeLayoutModule: Module {
       }
     }
 
+    View(PlayerPanelList.self)
+
     View(PlayerToolbarView.self) {
       Events("onBack", "onMouseMove")
-      Prop("videoAspect") { (view: PlayerToolbarView, aspect: Double) in
-        view.videoAspect = aspect
-      }
-      Prop("fitLabel") { (view: PlayerToolbarView, label: String) in
-        view.fitLabel = label
-      }
-      Prop("restoreLabel") { (view: PlayerToolbarView, label: String) in
-        view.restoreLabel = label
-      }
       Prop("playerTitle") { (view: PlayerToolbarView, title: String) in
         view.playerTitle = title
       }
@@ -186,6 +180,9 @@ public class NativeLayoutModule: Module {
 
     View(PlayerKeyCommandsView.self) {
       Events("onPlayerCommand")
+      Prop("panelOpen") { (view: PlayerKeyCommandsView, open: Bool) in
+        view.panelOpen = open
+      }
     }
     #endif
 
@@ -208,6 +205,7 @@ public class NativeLayoutModule: Module {
 /// Keep shortcuts local to the active player so text fields retain their normal bindings.
 final class PlayerKeyCommandsView: ExpoView {
   let onPlayerCommand = EventDispatcher()
+  var panelOpen = false
 
   override var canBecomeFirstResponder: Bool { true }
 
@@ -217,7 +215,10 @@ final class PlayerKeyCommandsView: ExpoView {
   }
 
   override var keyCommands: [UIKeyCommand]? {
-    [" ", UIKeyCommand.inputLeftArrow, UIKeyCommand.inputRightArrow].map {
+    let keys = panelOpen
+      ? [UIKeyCommand.inputEscape]
+      : [" ", UIKeyCommand.inputLeftArrow, UIKeyCommand.inputRightArrow]
+    return keys.map {
       let command = UIKeyCommand(input: $0, modifierFlags: [], action: #selector(handleKey(_:)))
       command.wantsPriorityOverSystemBehavior = true
       return command
@@ -226,6 +227,7 @@ final class PlayerKeyCommandsView: ExpoView {
 
   @objc private func handleKey(_ command: UIKeyCommand) {
     switch command.input {
+    case UIKeyCommand.inputEscape: onPlayerCommand(["action": "dismiss"])
     case " ": onPlayerCommand(["action": "toggle"])
     case UIKeyCommand.inputLeftArrow: onPlayerCommand(["action": "backward"])
     case UIKeyCommand.inputRightArrow: onPlayerCommand(["action": "forward"])

@@ -21,8 +21,9 @@ import { useOverlayInsets } from './useOverlayInsets';
 
 const PlayerKeyCommands = isMacCatalyst
   ? requireNativeView<{
+      panelOpen: boolean;
       onPlayerCommand: (
-        event: NativeSyntheticEvent<{ action: 'toggle' | 'forward' | 'backward' }>,
+        event: NativeSyntheticEvent<{ action: 'toggle' | 'forward' | 'backward' | 'dismiss' }>,
       ) => void;
     }>('NativeLayout', 'PlayerKeyCommandsView')
   : null;
@@ -45,6 +46,7 @@ export function TransportControls() {
       onPreviousEpisode,
       onSeek,
     },
+    panels,
     controls: {
       fadeAnim,
       hideControlsWithDelay,
@@ -98,9 +100,13 @@ export function TransportControls() {
 
   return (
     <View pointerEvents={showControls ? 'box-none' : 'none'} style={styles.container}>
-      {PlayerKeyCommands && !isLocked && !isPanelOpen && !isDragging ? (
+      {PlayerKeyCommands && !isLocked && !isDragging ? (
         <PlayerKeyCommands
+          key={isPanelOpen ? 'panel' : 'transport'}
+          panelOpen={isPanelOpen}
           onPlayerCommand={({ nativeEvent: { action } }) => {
+            if (action === 'dismiss') return panels.onDismiss();
+            if (isPanelOpen) return;
             setShowControls(true);
             if (action === 'toggle') handlePlayPause();
             else if (canSeek)

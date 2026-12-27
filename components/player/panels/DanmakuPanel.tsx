@@ -12,7 +12,11 @@ import {
   SettingsSymbol,
   SettingsTitle,
 } from '@/components/ui/SettingsVisual';
-import { defaultSettings, useDanmakuSettings } from '@/lib/contexts/DanmakuSettingsContext';
+import {
+  defaultSettings,
+  isDanmakuBold,
+  useDanmakuSettings,
+} from '@/lib/contexts/DanmakuSettingsContext';
 import { t as tr, useTranslation } from '@/lib/i18n';
 import { useCallback } from 'react';
 
@@ -203,6 +207,11 @@ export function DanmakuPanel({ onSearch }: DanmakuPanelProps) {
           disabled={!settings.enabled}
           onValueChange={(value) => updateSetting('fontSize', Math.round(value))}
           formatValue={(value) => `${Math.round(value)} px`}
+        />
+        <NativeSettingsSwitch
+          title={<SettingsTitle>{tr('danmaku.bold')}</SettingsTitle>}
+          value={isDanmakuBold(settings.fontWeight)}
+          onValueChange={(enabled) => updateSetting('fontWeight', enabled ? '700' : '400')}
         />
         <NativeSettingsSlider
           title={<SettingsTitle>{tr('danmaku.displayArea')}</SettingsTitle>}

@@ -11,6 +11,7 @@ import {
   INITIAL_PLAYER_PANEL_STATE,
   isPlayerPanelOpen,
   playerPanelReducer,
+  selectPlayerMenuItem,
   type PlayerPanelRoute,
 } from './panels/playerPanelRoute';
 import type {
@@ -243,11 +244,13 @@ export function usePlayerControls(
   ]);
 
   const panelTitle =
-    activePanel?.key === 'episodes'
-      ? tr('media.series')
-      : activePanel?.key === 'danmakuSearch'
-        ? searchNavigation.title
-        : tr('danmaku.comments');
+    activePanel?.key === 'menu'
+      ? activePanel.title
+      : activePanel?.key === 'episodes'
+        ? tr('media.series')
+        : activePanel?.key === 'danmakuSearch'
+          ? searchNavigation.title
+          : tr('danmaku.comments');
 
   const handleEpisodeSelect = useCallback(
     (episodeId: string) => {
@@ -300,6 +303,7 @@ export function usePlayerControls(
         (activePanel?.key === 'danmakuSearch' && searchNavigation.canGoBack),
       searchRef: danmakuSearchPanelRef,
       onBack: backPanel,
+      onMenuAction: (index) => selectPlayerMenuItem(activePanel, index, pushPanel, closePanel),
       onDismiss: closePanel,
       onEpisodeSelect: handleEpisodeSelect,
       onSearch: handleOpenDanmakuSearch,

@@ -1,4 +1,8 @@
-import { defaultSettings, parseDanmakuSettings } from '@/lib/contexts/DanmakuSettingsContext';
+import {
+  defaultSettings,
+  isDanmakuBold,
+  parseDanmakuSettings,
+} from '@/lib/contexts/DanmakuSettingsContext';
 import { DANDAN_COMMENT_MODE, type DandanComment } from '@/services/dandanplay';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -40,6 +44,16 @@ const baseOptions = {
 };
 
 describe('danmaku settings persistence', () => {
+  it('defaults to bold and preserves a regular or bold selection across reloads', () => {
+    expect(isDanmakuBold(parseDanmakuSettings().fontWeight)).toBe(true);
+    expect(isDanmakuBold(parseDanmakuSettings('{"fontSize":18}').fontWeight)).toBe(true);
+    for (const weight of ['400', 'normal', '700', 'bold', '800', '900']) {
+      const restored = parseDanmakuSettings(JSON.stringify({ fontWeight: weight }));
+      expect(restored.fontWeight).toBe(weight);
+      expect(isDanmakuBold(restored.fontWeight)).toBe(!['400', 'normal'].includes(weight));
+    }
+  });
+
   it('enables danmaku by default', () => {
     expect(parseDanmakuSettings()).toEqual(defaultSettings);
     expect(defaultSettings.enabled).toBe(true);
