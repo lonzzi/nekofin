@@ -1,4 +1,5 @@
 import { HomeAtmosphereBackdrop } from '@/components/home/HomeAtmosphereBackdrop';
+import { MacCarouselBody, MacCarouselLayer } from '@/components/home/MacCarouselLayer';
 import { useFloatingTabBarInset } from '@/components/navigation/FloatingTabBarInset';
 import { nativeStatusBarOptions } from '@/components/navigation/nativeStackConfig';
 import ParallaxScrollView, {
@@ -126,6 +127,7 @@ export function HomeAtmosphereScrollView({
 
   const scroller = (
     <ParallaxScrollView
+      ScrollBody={MacCarouselLayer && atmosphereImageLayers ? MacCarouselBody : undefined}
       removeClippedSubviews={Platform.OS === 'android'}
       contentContainerStyle={{
         paddingBottom: Platform.OS === 'android' ? tabBarInset : insets.bottom,

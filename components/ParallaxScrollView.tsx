@@ -5,7 +5,7 @@ import { VerticalGradient } from '@/components/ui/VerticalGradient';
 import { useColorScheme } from '@/hooks/useColorScheme';
 import MaskedView from '@react-native-masked-view/masked-view';
 import { BlurTint, BlurView } from 'expo-blur';
-import { useMemo, type PropsWithChildren, type ReactElement } from 'react';
+import { useMemo, type ComponentType, type PropsWithChildren, type ReactElement } from 'react';
 import {
   Easing,
   Platform,
@@ -14,6 +14,7 @@ import {
   StyleSheet,
   View,
   ViewStyle,
+  type ViewProps,
 } from 'react-native';
 import { easeGradient } from 'react-native-easing-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -37,6 +38,7 @@ type Props = PropsWithChildren<{
   headerOverlay?: ReactElement | null;
   headerBackgroundColor?: { dark: string; light: string };
   headerHeight?: number;
+  ScrollBody?: ComponentType<ViewProps & { headerHeight?: number }>;
   enableMaskView?: boolean;
   enableBlurEffect?: boolean;
   blurIntensity?: number;
@@ -60,6 +62,7 @@ export default function ParallaxScrollView({
   headerOverlay,
   headerBackgroundColor,
   headerHeight = HEADER_HEIGHT,
+  ScrollBody,
   enableMaskView = false,
   enableBlurEffect = false,
   blurIntensity = 100,
@@ -141,6 +144,7 @@ export default function ParallaxScrollView({
     </HeaderMedia>
   );
 
+  const Body = ScrollBody ?? View;
   return (
     <ScrollContainer
       style={[styles.container, containerStyle, style]}
@@ -154,7 +158,11 @@ export default function ParallaxScrollView({
       removeClippedSubviews={removeClippedSubviews}
       {...props}
     >
-      <View style={styles.scrollBody} removeClippedSubviews={removeClippedSubviews}>
+      <Body
+        {...(ScrollBody ? { headerHeight } : {})}
+        style={styles.scrollBody}
+        removeClippedSubviews={removeClippedSubviews}
+      >
         {!!scrollBackground && (
           <View pointerEvents="none" style={styles.scrollBackground}>
             {scrollBackground}
@@ -248,7 +256,7 @@ export default function ParallaxScrollView({
         ) : (
           content
         )}
-      </View>
+      </Body>
     </ScrollContainer>
   );
 }

@@ -141,6 +141,18 @@ public class NativeLayoutModule: Module {
       }
     }
 
+    View(CarouselLayerView.self) {
+      Prop("part") { (view: CarouselLayerView, part: CarouselPart) in
+        view.part = part
+      }
+      Prop("headerHeight") { (view: CarouselLayerView, height: CGFloat) in
+        view.headerHeight = height
+      }
+      Prop("imageAspect") { (view: CarouselLayerView, aspect: CGFloat) in
+        view.imageAspect = aspect
+      }
+    }
+
     View(WindowGradientView.self) {
       Prop("colors") { (view: WindowGradientView, colors: [UIColor]) in
         (view.layer as? CAGradientLayer)?.colors = colors.map { $0.cgColor }

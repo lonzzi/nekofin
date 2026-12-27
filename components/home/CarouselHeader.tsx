@@ -1,4 +1,5 @@
 import { HOME_CAROUSEL_IMAGE_WIDTHS } from '@/components/home/homePerformanceConfig';
+import { CarouselArtwork, MacCarouselLayer } from '@/components/home/MacCarouselLayer';
 import { ItemImage } from '@/components/ItemImage';
 import { getEpisodeCardRoute, getSeriesCardRoute } from '@/components/media/cardHelpers';
 import { getSourcedMediaKey, type GetMediaItemSource } from '@/components/media/mediaSource';
@@ -97,7 +98,7 @@ function CarouselImageLayer({ imageInfo, onImageReady }: CarouselImageLayerProps
 
   if (imageUrl) {
     return (
-      <ItemImage
+      <CarouselArtwork
         uri={imageUrl}
         style={[styles.carouselImage, { backgroundColor: mediaBackgroundColor }]}
         contentFit="cover"
@@ -813,6 +814,17 @@ export function useCarouselHeaderLayers({
     </View>
   );
 
+  const pagination = canReveal ? (
+    <View style={styles.paginationOverlay}>
+      {items.map((_, index) => (
+        <View
+          key={slideKey(index)}
+          style={[styles.dot, index === carouselIndex && styles.dotActive]}
+        />
+      ))}
+    </View>
+  ) : null;
+
   const headerOverlay =
     !showSkeleton && hasImages ? (
       <View pointerEvents="none" style={[styles.container, { height: '100%' }]}>
@@ -826,15 +838,12 @@ export function useCarouselHeaderLayers({
             showLogo={showLogo}
           />
         ))}
-        {canReveal && (
-          <View style={styles.paginationOverlay}>
-            {items.map((_, index) => (
-              <View
-                key={slideKey(index)}
-                style={[styles.dot, index === carouselIndex && styles.dotActive]}
-              />
-            ))}
-          </View>
+        {MacCarouselLayer && pagination ? (
+          <MacCarouselLayer part="pagination" style={StyleSheet.absoluteFill}>
+            {pagination}
+          </MacCarouselLayer>
+        ) : (
+          pagination
         )}
       </View>
     ) : null;
