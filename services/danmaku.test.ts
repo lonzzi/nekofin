@@ -50,6 +50,14 @@ const json = (data: unknown, status = 200) =>
 afterEach(() => vi.unstubAllGlobals());
 
 describe('matching and merging', () => {
+  it('matches translated conjunctions between pronouns without crossing seasons', () => {
+    const titles = ['正相反的你与我', '正反対な君と僕'];
+    expect(scoreDanmakuAnime(anime('相反的你和我'), titles, 1)).toBeGreaterThanOrEqual(0.55);
+    expect(scoreDanmakuAnime(anime('相反的你和我 第二季'), titles, 1)).toBe(0);
+    expect(scoreDanmakuAnime(anime('他和她'), ['他與她'], 1)).toBe(1);
+    expect(scoreDanmakuAnime(anime('大和'), ['大与'], 1)).toBe(0);
+  });
+
   it('matches seasons by title rather than mixed-provider result position', () => {
     const results = [
       anime('测试番剧 第一季', 1),

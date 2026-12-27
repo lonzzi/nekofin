@@ -21,6 +21,7 @@ export function danmakuTitleSeason(title: string): number | undefined {
 }
 
 export function normalizeDanmakuTitle(title: string): string {
+  // Treat 你与我 and 你和我 alike only between pronouns, preserving names like 大和.
   return title
     .normalize('NFKC')
     .toLowerCase()
@@ -29,7 +30,8 @@ export function normalizeDanmakuTitle(title: string): string {
     .replace(/[（(]\d{4}[）)]|【(?:动漫|电影|剧集)】/g, '')
     .replace(/\bs\d+e\d+\b|\be\d+\b/gi, '')
     .replace(/第\s*[零〇一二三四五六七八九十\d]+\s*[季期]|\bseason\s*\d+|\bs\d+\b/gi, '')
-    .replace(/[^\p{L}\p{N}]/gu, '');
+    .replace(/[^\p{L}\p{N}]/gu, '')
+    .replace(/([你我他她它您])[与與](?=[你我他她它您])/g, '$1和');
 }
 
 function titleSimilarity(a: string, b: string): number {
