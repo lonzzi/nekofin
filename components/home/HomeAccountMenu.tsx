@@ -2,6 +2,7 @@ import { getNativeToolbarIcon } from '@/components/navigation/nativeToolbarIcons
 import { useAppNavigation } from '@/hooks/useAppNavigation';
 import { useMediaServers } from '@/lib/contexts/MediaServerContext';
 import { useTranslation } from '@/lib/i18n';
+import { isWindows } from '@/lib/platform';
 import { groupServerAccounts } from '@/lib/serverAccounts';
 import { getConnectionName } from '@/lib/serverConnectionNames';
 import { getConnectionPolicy, getServerConnections } from '@/lib/serverConnections';
@@ -170,7 +171,7 @@ export function HomeAccountMenu({ server: account }: { server?: MediaServerInfo 
               </AccountMenuAction>
             </AccountMenu>
           ) : null}
-          {server ? (
+          {server && !isWindows ? (
             <AccountMenu title={tr('server.connections')}>
               <AccountMenuAction
                 isOn={policy?.enabled}

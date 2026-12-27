@@ -1,0 +1,150 @@
+name: Desktop
+
+on:
+  push:
+    branches: [codex/desktop]
+    tags: ['desktop-v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type == 'branch' }}
+
+env:
+  HUSKY: '0'
+
+jobs:
+  check:
+    name: Check shared app
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: version
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            [[ "$GITHUB_REF_NAME" == desktop-v* ]]
+            version="${GITHUB_REF_NAME#desktop-v}"
+            [[ "$version" != *+* ]]
+          else
+            version="$(node -p "require('./package.json').version")-dev.$GITHUB_RUN_NUMBER"
+          fi
+          GITHUB_OUTPUT= node .github/scripts/release-metadata.cjs "v$version" --write-version
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.3.14'
+      - run: bun install --frozen-lockfile
+      - run: bun run typecheck
+      - run: bun run test
+
+  windows:
+    name: Windows x64
+    needs: check
+    runs-on: windows-2025
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - run: npm ci --prefix desktop --no-audit
+      - run: npm --prefix desktop run typecheck
+      - name: Build Windows app
+        env:
+          EXPO_PUBLIC_DANDANPLAY_API_URL: ${{ secrets.EXPO_PUBLIC_DANDANPLAY_API_URL }}
+        run: npm --prefix desktop run build
+      - name: Package and verify Setup and Portable
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          if (!(Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup --version=6.4.3 --yes --no-progress
+            if ($LASTEXITCODE) { throw 'Cannot install Inno Setup' }
+          }
+          ./desktop/package.ps1 -Version $env:VERSION -Verify
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64
+          path: |
+            dist/*-Setup.exe
+            dist/*-Portable.zip
+          if-no-files-found: error
+          compression-level: 0
+
+  macos:
+    name: macOS Apple silicon
+    needs: check
+    runs-on: xcode-27
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.3.14'
+      - name: Build and verify Catalyst DMG
+        env:
+          NEKOFIN_MAC_BUILD_ROOT: ${{ runner.temp }}/nekofin
+          NEKOFIN_DIST_DIR: ${{ github.workspace }}/dist
+          NEKOFIN_DESKTOP_VERSION: ${{ needs.check.outputs.version }}
+          EXPO_PUBLIC_DANDANPLAY_API_URL: ${{ secrets.EXPO_PUBLIC_DANDANPLAY_API_URL }}
+        run: |
+          test "$(uname -m)" = arm64
+          xcodebuild -version
+          GITHUB_OUTPUT= node .github/scripts/release-metadata.cjs "v$NEKOFIN_DESKTOP_VERSION" --write-version
+          bash script/build_and_run.sh --dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-arm64
+          path: dist/*-macOS-arm64.dmg
+          if-no-files-found: error
+          compression-level: 0
+
+  release:
+    name: Publish desktop release
+    if: startsWith(github.ref, 'refs/tags/desktop-v')
+    needs: [check, windows, macos]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Verify assets and publish
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          files=("NekoFin-$VERSION-Windows-x64-Setup.exe" "NekoFin-$VERSION-Windows-x64-Portable.zip" "NekoFin-$VERSION-macOS-arm64.dmg")
+          for file in "${files[@]}"; do test -s "$file"; done
+          sha256sum "${files[@]}" > SHA256SUMS
+          cat > notes.md <<'NOTES'
+          ### NekoFin 桌面版
+          支持 Jellyfin 和 Emby。单击视频暂停或继续，双击进入或退出全屏。Windows 支持鼠标拖动和触控板横滑切换首页轮播图，macOS 使用独立播放窗口。
+
+          - **Windows x64** 运行 Setup 安装到当前用户，或完整解压 Portable ZIP 后运行 Nekofin.exe。两个版本使用同一份用户账号和设置。
+          - **macOS · Apple 芯片** 打开 DMG，将 NekoFin 拖入「应用程序」。
+
+          Windows 版本未签名，macOS 版本使用临时签名，未经 Apple 公证。系统可能提示或阻止运行。可用 SHA256SUMS 核对下载文件。
+          NOTES
+          flags=(--verify-tag --latest=false)
+          if [[ "$VERSION" == *-* ]]; then flags+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" "${flags[@]}" --title "NekoFin Desktop $VERSION" \
+            --notes-file notes.md "${files[@]}" SHA256SUMS

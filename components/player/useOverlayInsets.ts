@@ -1,5 +1,5 @@
 import { useContentDimensions } from '@/hooks/useContentDimensions';
-import { isMacCatalyst } from '@/lib/platform';
+import { isDesktop } from '@/lib/platform';
 import { useMemo } from 'react';
 import { Platform } from 'react-native';
 
@@ -9,7 +9,7 @@ export function useOverlayInsets() {
   const { width, height } = useContentDimensions();
 
   return useMemo(() => {
-    const layout = derivePlayerOverlayLayout(width, height, isMacCatalyst);
+    const layout = derivePlayerOverlayLayout(width, height, isDesktop);
     return {
       ...layout,
       side: layout.side + (Platform.OS === 'android' ? 16 : 0),

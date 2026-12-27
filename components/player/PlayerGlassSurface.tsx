@@ -1,4 +1,5 @@
 import { GlassCard } from '@/components/ui/GlassCard';
+import { isWindows } from '@/lib/platform';
 import {
   isGlassEffectAPIAvailable,
   isLiquidGlassAvailable,
@@ -41,6 +42,7 @@ export function PlayerGlassSurface({
   );
 
   useEffect(() => {
+    if (isWindows) return;
     void AccessibilityInfo.isReduceMotionEnabled().then(setReduceMotion);
     void AccessibilityInfo.isReduceTransparencyEnabled().then(setReduceTransparency);
     const motionSubscription = AccessibilityInfo.addEventListener(
@@ -99,7 +101,8 @@ export function PlayerGlassSurface({
 const styles = StyleSheet.create({
   surface: {
     borderCurve: 'continuous',
-    borderWidth: StyleSheet.hairlineWidth,
+    // RNW draws a hairline as separate segments that overlap on rounded edges.
+    borderWidth: isWindows ? 0 : StyleSheet.hairlineWidth,
   },
   content: {
     position: 'relative',

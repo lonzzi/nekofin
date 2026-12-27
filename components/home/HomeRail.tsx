@@ -5,7 +5,7 @@ import { UserViewCard } from '@/components/user-view/UserViewCard';
 import { useContentDimensions } from '@/hooks/useContentDimensions';
 import type { HomeSectionWithStatus } from '@/hooks/useHomeSections';
 import { useTranslation } from '@/lib/i18n';
-import { isMacCatalyst } from '@/lib/platform';
+import { isDesktop } from '@/lib/platform';
 import { useAppTheme } from '@/lib/theme';
 import type { MediaItem } from '@/services/media/types';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -42,7 +42,7 @@ export const HomeRail = memo(function HomeRail({
   const cardType = cardTypeForSection(type);
   const { cardWidth, listProps } = getHomeRailLayout({
     type: cardType,
-    desktop: isMacCatalyst,
+    desktop: isDesktop,
     gap,
     horizontalPadding,
     viewportWidth,

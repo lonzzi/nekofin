@@ -22,7 +22,7 @@ import {
 } from './gestureMath';
 import { GestureValuePreview } from './GestureValuePreview';
 import { usePlayer } from './PlayerContext';
-import { derivePlayerSurfaceAction } from './playerControlModel';
+import { derivePlayerSurfaceAction, DESKTOP_DOUBLE_CLICK_MS } from './playerControlModel';
 
 type PanMode = VerticalGestureMode | 'seek';
 
@@ -270,7 +270,7 @@ export function GestureHandler() {
     .enabled(surface.doubleTap !== null && !isPanelOpen && !isDragging)
     .numberOfTaps(2)
     .maxDuration(250)
-    .maxDelay(isMacCatalyst ? 220 : 250)
+    .maxDelay(isMacCatalyst ? DESKTOP_DOUBLE_CLICK_MS : 250)
     .onEnd((_event, success) => {
       if (success) scheduleOnRN(handleDoubleTap);
     });

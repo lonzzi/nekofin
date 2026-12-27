@@ -14,6 +14,7 @@ import { useTracedRouter } from '@/hooks/performance/useTracedRouter';
 import { useQueryWithFocus } from '@/hooks/useQueryWithFocus';
 import { useMediaServers } from '@/lib/contexts/MediaServerContext';
 import { useTranslation } from '@/lib/i18n';
+import { isWindows } from '@/lib/platform';
 import { withOuterTheme } from '@/lib/theme/OuterTheme';
 import { toast } from '@/lib/toast';
 import { getHiddenUserViews, toggleUserViewHidden } from '@/lib/utils/userViewConfig';
@@ -100,16 +101,18 @@ function ServerConfigScreen() {
             title={<SettingsTitle>{tr('server.url')}</SettingsTitle>}
             subtitle={<SettingsSubtitle primary={server.address} lines={3} />}
           />
-          <NativeSettingsItem
-            title={<SettingsTitle>{tr('server.connections')}</SettingsTitle>}
-            disclosure
-            onPress={() =>
-              router.push({
-                pathname: '/(tabs)/(servers)/server-lines/[serverId]',
-                params: { serverId: server.id },
-              })
-            }
-          />
+          {!isWindows && (
+            <NativeSettingsItem
+              title={<SettingsTitle>{tr('server.connections')}</SettingsTitle>}
+              disclosure
+              onPress={() =>
+                router.push({
+                  pathname: '/(tabs)/(servers)/server-lines/[serverId]',
+                  params: { serverId: server.id },
+                })
+              }
+            />
+          )}
           <NativeSettingsItem
             title={
               <SettingsActionTitle tone="accent">

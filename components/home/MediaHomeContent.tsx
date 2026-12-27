@@ -8,7 +8,7 @@ import PageScrollView from '@/components/PageScrollView';
 import { SafeAreaRefreshControl } from '@/components/ui/SafeAreaRefreshControl';
 import { useContentDimensions, useLargeContentLayout } from '@/hooks/useContentDimensions';
 import type { HomeSectionWithStatus } from '@/hooks/useHomeSections';
-import { isMacCatalyst } from '@/lib/platform';
+import { isDesktop } from '@/lib/platform';
 import { useAppTheme, useMediaHeroHeight } from '@/lib/theme';
 import type { MediaItem } from '@/services/media/types';
 import { Stack } from 'expo-router';
@@ -40,13 +40,13 @@ function CarouselScrollView({
   const theme = useAppTheme();
   const phoneCarouselHeight = useMediaHeroHeight();
   const window = useContentDimensions();
-  const largeLayout = useLargeContentLayout() || isMacCatalyst;
+  const largeLayout = useLargeContentLayout() || isDesktop;
   const [viewportHeight, setViewportHeight] = useState(window.height);
   const measureViewport = useCallback(({ nativeEvent: { layout } }: LayoutChangeEvent) => {
     setViewportHeight(layout.height);
   }, []);
   const carouselHeight = largeLayout
-    ? getCarouselHeight(window.width, viewportHeight, isMacCatalyst)
+    ? getCarouselHeight(window.width, viewportHeight, isDesktop)
     : phoneCarouselHeight;
   const isFocused = useIsFocused();
   const { backgroundImageInfo, backgroundLayers, headerImage, headerOverlay } =

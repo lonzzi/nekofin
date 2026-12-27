@@ -1,4 +1,5 @@
 import { useTranslation } from '@/lib/i18n';
+import { isWindows } from '@/lib/platform';
 import * as Haptics from 'expo-haptics';
 import { StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -63,8 +64,11 @@ export function PlayerProgressSlider({
     width: `${(bufferedProgress?.value ?? 0) * 100}%`,
     backgroundColor: prefetchedProgress?.value ? 'rgba(255,255,255,0.50)' : 'rgba(255,255,255,0.4)',
   }));
+  const edgeToEdge = isWindows;
   const thumbStyle = useAnimatedStyle(() => ({
-    left: progress.value * width.value - 7,
+    left: edgeToEdge
+      ? Math.max(0, Math.min(width.value - 14, progress.value * width.value - 7))
+      : progress.value * width.value - 7,
     transform: [{ scale: withTiming(pressed.value ? 1.25 : 0.8, { duration: 150 }) }],
   }));
 

@@ -117,6 +117,7 @@ export type PlayerControlsState = {
   toggleControlsVisibility: () => void;
   isLocked: boolean;
   onToggleLock: () => void;
+  fullScreen?: { active: boolean; label: string; onToggle: () => void };
   isInteractionLocked: () => boolean;
   fadeAnim: SharedValue<number>;
   lockFadeAnim: SharedValue<number>;

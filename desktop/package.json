@@ -1,0 +1,42 @@
+{
+  "name": "nekofin-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "node": ">=22.14.0"
+  },
+  "scripts": {
+    "start": "react-native start",
+    "windows": "node build.cjs --run",
+    "build": "node build.cjs",
+    "typecheck": "tsc --noEmit",
+    "test:live": "tsx tests/media.live.cts"
+  },
+  "dependencies": {
+    "@jellyfin/sdk": "0.13.0",
+    "@tanstack/react-query": "^5.108.11",
+    "axios": "1.17.0",
+    "dayjs": "^1.11.23",
+    "react": "19.2.0",
+    "react-native": "0.83.4",
+    "react-native-easing-gradient": "^1.1.1",
+    "react-native-url-polyfill": "^3.0.0",
+    "react-native-windows": "0.83.3"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.28.0",
+    "@react-native-community/cli": "20.1.0",
+    "@react-native/babel-preset": "0.83.4",
+    "@react-native/metro-config": "0.83.4",
+    "@types/react": "^19.2.0",
+    "tsx": "^4.22.4",
+    "typescript": "5.9.3"
+  },
+  "react-native-windows": {
+    "init-windows": {
+      "name": "Nekofin",
+      "namespace": "Nekofin",
+      "template": "cpp-app"
+    }
+  }
+}

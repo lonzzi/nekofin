@@ -1,4 +1,4 @@
-import { isMacCatalyst } from '@/lib/platform';
+import { isDesktop } from '@/lib/platform';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StyleSheet } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
@@ -97,7 +97,7 @@ const styles = StyleSheet.create({
   bottomContainer: {
     position: 'absolute',
     zIndex: 5,
-    height: isMacCatalyst ? 240 : 170,
+    height: isDesktop ? 240 : 170,
   },
   fill: {
     width: '100%',

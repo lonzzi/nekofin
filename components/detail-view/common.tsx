@@ -10,7 +10,7 @@ import {
 import { MediaItem } from '@/services/media/types';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Pressable,
   StyleSheet,
@@ -20,11 +20,11 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { GlassCard, ShadowedGlassCard } from '../ui/GlassCard';
 import { InfoCard, InfoCardRows } from '../ui/InfoCard';
 import { OverviewSheet } from './OverviewSheet';
+import { PlayProgress } from './PlayProgress';
 
 function compactList(values?: (string | null | undefined)[] | null, limit = 4) {
   const clean = values?.map((value) => value?.trim()).filter((value): value is string => !!value);
@@ -68,18 +68,6 @@ export const PlayButton = ({
     return 0;
   }, [item]);
 
-  const progressScale = useSharedValue(0);
-
-  useEffect(() => {
-    progressScale.value = withTiming(progressPercent / 100, {
-      duration: 800,
-    });
-  }, [progressPercent, progressScale]);
-
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scaleX: progressScale.value }],
-  }));
-
   return (
     <ShadowedGlassCard
       radius={radius.pill}
@@ -94,15 +82,14 @@ export const PlayButton = ({
       useGlassEffect
     >
       {progressPercent > 0 && (
-        <Animated.View
-          pointerEvents="none"
+        <PlayProgress
+          progressPercent={progressPercent}
           style={[
             detailViewStyles.playButtonProgressFill,
             {
               backgroundColor: useLiquidGlass ? `${accentColor}26` : 'rgba(255,255,255,0.18)',
               borderRadius: 999,
             },
-            animatedStyle,
           ]}
         />
       )}

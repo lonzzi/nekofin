@@ -12,7 +12,7 @@ import { usePlaybackCacheSettings } from '@/hooks/usePlaybackCacheSettings';
 import { usePlayerGestureSettings } from '@/hooks/usePlayerGestureSettings';
 import { usePlayerSeekSettings } from '@/hooks/usePlayerSeekSettings';
 import { useTranslation } from '@/lib/i18n';
-import { isMacCatalyst } from '@/lib/platform';
+import { isDesktop, isWindows } from '@/lib/platform';
 import {
   CACHE_SIZES_MB,
   cacheSizeLabel,
@@ -125,7 +125,7 @@ export default function PlaybackSettings() {
             value={autoPlayNext}
             onValueChange={setAutoPlayNext}
           />
-          {!isMacCatalyst && (
+          {!isDesktop && (
             <NativeSettingsPicker
               title={<SettingsTitle>{tr('player.orientation')}</SettingsTitle>}
               value={orientation}
@@ -204,30 +204,34 @@ export default function PlaybackSettings() {
             onValueChange={(value) => setForwardSeconds(Number(value))}
           />
         </NativeSettingsSection>
-        <NativeSettingsSection title={tr('player.gestureControls')}>
-          {!isMacCatalyst && (
-            <>
-              <NativeSettingsSwitch
-                title={<SettingsTitle>{tr('player.brightnessGesture')}</SettingsTitle>}
-                subtitle={<SettingsSubtitle primary={tr('player.brightnessGestureDescription')} />}
-                value={brightnessGestureEnabled}
-                onValueChange={setBrightnessGestureEnabled}
-              />
-              <NativeSettingsSwitch
-                title={<SettingsTitle>{tr('player.volumeGesture')}</SettingsTitle>}
-                subtitle={<SettingsSubtitle primary={tr('player.volumeGestureDescription')} />}
-                value={volumeGestureEnabled}
-                onValueChange={setVolumeGestureEnabled}
-              />
-            </>
-          )}
-          <NativeSettingsSwitch
-            title={<SettingsTitle>{tr('player.seekGesture')}</SettingsTitle>}
-            subtitle={<SettingsSubtitle primary={tr('player.seekGestureDescription')} />}
-            value={seekGestureEnabled}
-            onValueChange={setSeekGestureEnabled}
-          />
-        </NativeSettingsSection>
+        {!isWindows && (
+          <NativeSettingsSection title={tr('player.gestureControls')}>
+            {!isDesktop && (
+              <>
+                <NativeSettingsSwitch
+                  title={<SettingsTitle>{tr('player.brightnessGesture')}</SettingsTitle>}
+                  subtitle={
+                    <SettingsSubtitle primary={tr('player.brightnessGestureDescription')} />
+                  }
+                  value={brightnessGestureEnabled}
+                  onValueChange={setBrightnessGestureEnabled}
+                />
+                <NativeSettingsSwitch
+                  title={<SettingsTitle>{tr('player.volumeGesture')}</SettingsTitle>}
+                  subtitle={<SettingsSubtitle primary={tr('player.volumeGestureDescription')} />}
+                  value={volumeGestureEnabled}
+                  onValueChange={setVolumeGestureEnabled}
+                />
+              </>
+            )}
+            <NativeSettingsSwitch
+              title={<SettingsTitle>{tr('player.seekGesture')}</SettingsTitle>}
+              subtitle={<SettingsSubtitle primary={tr('player.seekGestureDescription')} />}
+              value={seekGestureEnabled}
+              onValueChange={setSeekGestureEnabled}
+            />
+          </NativeSettingsSection>
+        )}
         <NativeSettingsSection
           title={tr('player.segmentSkipping')}
           footer={tr('player.segmentSkippingDescription')}

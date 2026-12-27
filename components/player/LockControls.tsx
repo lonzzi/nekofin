@@ -1,5 +1,5 @@
 import { useTranslation } from '@/lib/i18n';
-import { isMacCatalyst } from '@/lib/platform';
+import { isDesktop, isMacCatalyst } from '@/lib/platform';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { requireNativeView } from 'expo';
 import { Platform, Pressable, StyleSheet, View, type ViewProps } from 'react-native';
@@ -18,12 +18,25 @@ const MacFullScreenButton = isMacCatalyst
 
 export function LockControls() {
   const { t: tr } = useTranslation();
-  const {
-    controls: { lockFadeAnim, isLocked, onToggleLock, showLockControl },
-  } = usePlayer();
+  const { controls } = usePlayer();
+  const { fullScreen, isLocked } = controls;
   const { side, safeSideGap, bottomExtra } = useOverlayInsets();
   const insets = useSafeAreaInsets();
-  const visible = showLockControl;
+  const visible = isDesktop ? controls.showControls : controls.showLockControl;
+  const action = fullScreen
+    ? {
+        accessibilityLabel: fullScreen.label,
+        disabled: !visible,
+        onPress: fullScreen.onToggle,
+        testID: 'player-fullscreen-button',
+      }
+    : {
+        accessibilityLabel: isLocked ? tr('player.unlockPlayer') : tr('player.lockPlayer'),
+        accessibilityHint: isLocked ? tr('player.unlockPlayerHint') : tr('player.lockPlayerHint'),
+        accessibilityState: { selected: isLocked },
+        onPress: controls.onToggleLock,
+        testID: 'player-lock-button',
+      };
 
   return (
     <View
@@ -39,7 +52,7 @@ export function LockControls() {
       ]}
     >
       <PlayerGlassSurface
-        fadeProgress={lockFadeAnim}
+        fadeProgress={isDesktop ? controls.fadeAnim : controls.lockFadeAnim}
         radius={22}
         style={styles.button}
         visible={visible}
@@ -52,22 +65,20 @@ export function LockControls() {
           />
         ) : (
           <Pressable
-            accessibilityLabel={isLocked ? tr('player.unlockPlayer') : tr('player.lockPlayer')}
-            accessibilityHint={
-              isLocked ? tr('player.unlockPlayerHint') : tr('player.lockPlayerHint')
-            }
+            {...action}
             accessibilityRole="button"
-            accessibilityState={{ selected: isLocked }}
             hitSlop={6}
-            onPress={onToggleLock}
             style={({ pressed }) => [styles.button, pressed && styles.pressed]}
-            testID="player-lock-button"
           >
-            <Ionicons
-              name={isLocked ? 'lock-closed' : 'lock-open-outline'}
-              size={22}
-              color="#fff"
-            />
+            {fullScreen ? (
+              <Ionicons name={fullScreen.active ? 'contract' : 'expand'} size={20} color="#fff" />
+            ) : (
+              <Ionicons
+                name={isLocked ? 'lock-closed' : 'lock-open-outline'}
+                size={22}
+                color="#fff"
+              />
+            )}
           </Pressable>
         )}
       </PlayerGlassSurface>

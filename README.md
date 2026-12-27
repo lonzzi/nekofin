@@ -67,6 +67,12 @@ bun run ios:dev
 
 Android 画中画需要重新构建原生安装包，不能仅通过 OTA 启用。
 
+### 桌面版安装与发布
+
+在 [GitHub Releases](https://github.com/lonzzi/nekofin/releases) 中选择以 NekoFin Desktop 开头的版本。Windows x64 可使用 Setup 安装到当前用户，也可以完整解压 Portable ZIP 后打开 Nekofin.exe。两者共用当前用户的账号和设置。Apple 芯片 Mac 使用 DMG，打开后将 NekoFin 拖到「应用程序」。Windows 包未签名，Mac 版使用临时签名，未经 Apple 公证，系统可能阻止运行。
+
+推送到 `codex/desktop` 时，[Desktop 工作流](.github/workflows/desktop.yml) 运行共享测试并分别打包两端。在桌面分支上推送形如 `desktop-v0.1.0-beta.1` 的标签会在两端验证通过后发布这三个文件和 `SHA256SUMS`。带预发布后缀的标签会标记为预发布版。桌面标签与移动端的 `v*` 发布流程分开。
+
 ### 在 Mac 上试运行
 
 在 Apple 芯片 Mac 上安装 Xcode 27、CocoaPods、Node.js 和 Bun 后，在仓库根目录运行以下命令。
@@ -75,7 +81,7 @@ Android 画中画需要重新构建原生安装包，不能仅通过 OTA 启用�
 bun run macos
 ```
 
-这个实验版通过 Mac Catalyst 复用 iPad 界面和 MPV 播放器。首次构建会在 `~/workspace/Codex/nekofin-macos/work` 中安装依赖并编译原生模块。成功后会自动打开 `~/workspace/Codex/nekofin-macos/nekofin.app`。以后可以直接双击应用，无需启动 Metro。源码更新后重新运行命令即可。应用使用本机临时签名，账号和设置与移动版分开保存。
+这个实验版通过 Mac Catalyst 复用 iPad 界面和 MPV 播放器。首次构建会在 `~/workspace/Codex/nekofin-macos/work` 中安装依赖并编译原生模块。成功后会自动打开 `~/workspace/Codex/nekofin-macos/nekofin.app`。以后可以直接双击应用，无需启动 Metro。源码更新后重新运行命令即可。应用使用本机临时签名，账号和设置与移动版分开保存。仅制作磁盘映像可运行 `bash script/build_and_run.sh --dmg`，文件默认保存在 `~/workspace/Codex/nekofin-macos/dist`，不会重启现有窗口。
 
 播放时按空格键暂停或继续，按左右方向键后退或快进，也可以用鼠标点击进度条定位。播放器默认在当前窗口内按原比例显示完整画面，画面与窗口比例不同时会保留黑边。
 
@@ -85,6 +91,39 @@ bun run macos
 bun run typecheck
 bun run test
 ```
+
+### Windows x64 预览版
+
+`desktop` 使用独立的 React Native Windows 依赖，通过 Metro 直接加载 `app/(tabs)` 下的页面和共用的媒体服务。窗口左侧的 WinUI 3 侧栏沿用 iPad 的导航顺序，窄窗口会自动收起。首页和详情页的封面延伸到系统标题栏。将指针停在首页轮播图上，可以用触控板双指横滑或按住鼠标左键拖动切换封面。
+
+点击首页右上角的头像可切换聚合视图和服务器，也可以在「切换账号」中添加、选择和管理同一台服务器上的账号。侧栏显示每台服务器当前使用的账号头像。重启后会恢复上次使用的账号、每台服务器选中的账号和首页视图。其他已登录账号仍可从菜单切换。点击头像菜单中的「首页轮播图」可以选择参与首页轮播的媒体库。在服务器卡片上单击齿轮或右键选择「服务器设置」，可以测试连接、管理账号和设置可见媒体库。
+
+侧栏左下角的「设置」沿用 iPad 的分组和页面，提供播放与画质、音频与字幕、弹幕、语言、外观、存储管理和帮助与关于。Windows 的 `NativeSettings` 实现把共享表单映射到 WinUI 3 的开关、下拉框、单选按钮、滑块、输入框和滚动视图。服务器账号、轮播图和弹幕源编辑也使用这些控件。筛选、详情、账号和播放菜单共用 WinUI 的 `MenuFlyout`，打开后可以用方向键选择或按 Esc 关闭。
+
+字幕字体从 Windows 已安装字体中选择。存储管理可清除当前未使用的媒体库查询缓存，MPV 的播放缓冲在退出播放时释放。Windows 暂不支持移动端的旋转与亮度手势、画中画、应用内字体下载、移动端缓存代理和多线路切换。
+
+Windows 版用当前 Windows 用户的 DPAPI 加密账号信息、访问令牌和设备标识，保存在 `HKEY_CURRENT_USER\Software\NekoFin\Accounts` 的 `Sessions` 中。常规登录不保存密码。令牌失效时，点头像进入「切换账号 → 管理账号 → 重新登录」。移除最后一个账号会清除本地登录记录。
+
+构建使用 Node.js 24、Visual Studio 2022 的 MSVC v143 和 Windows SDK 10.0.26100。Windows App SDK 运行库随应用分发。打开 PowerShell，在仓库根目录执行以下命令。
+
+```powershell
+cd desktop
+npm ci
+npm run windows
+```
+
+构建输出位于 `desktop/windows/x64/Release`。安装 Inno Setup 6 后，可在 `desktop` 目录通过 PowerShell 运行 `./package.ps1 -Version 0.1.0-beta.1`，在仓库根目录的 `dist` 中生成两种安装包。启动 `Nekofin.exe` 时请保留同目录的 DLL、`Assets` 和 `Bundle`。
+
+首次构建会下载 [mpv 官方 v0.42.0 的 Windows x64 LGPL 开发包](https://github.com/mpv-player/mpv/releases/tag/v0.42.0) 并校验 SHA-256。运行时依赖的 `libmpv-2.dll` 和许可证随程序一起输出，无需单独安装 mpv。使用 Visual Studio 打开解决方案之前请先运行一次 `npm run build`。
+
+播放器通过 libmpv 和 Direct3D 11 在主窗口内渲染，复用 `app/player`、播放控制栏、弹幕排布及设置面板。右下角的弹幕、音轨与字幕、画质和播放设置使用 WinUI 3 原生菜单，支持鼠标悬停展开子菜单和方向键选择。
+
+单击画面或按空格暂停或继续，左右方向键快退或快进（默认各 10 秒，可在「播放与画质」中分别设置），上下方向键调节音量，双击画面或按 F11 切换全屏。Esc 逐层收起菜单、退出全屏和返回原页面。
+
+- 在 `Aa` 菜单选择音轨、内封或外挂字幕，存在多个片源时也可选择版本。点击 `AUTO` 使用原项目的码率档位，服务器根据片源码率与转码能力决定是否转码。切换时保留播放位置，本地文件不提供服务器画质选项。
+- 在仓库根目录的 `.env.local` 中设置 `EXPO_PUBLIC_DANDANPLAY_API_URL` 后重新构建，或在播放器的「弹幕 → 搜索匹配弹幕 → 弹幕源」中填写兼容 API 地址。开启弹幕后，应用会向该源发送用于匹配的片名与集号。构建时的公开地址会写入应用包，请勿包含私密令牌。Windows 将外观、语言、媒体库显示偏好、播放设置和弹幕配置保存在当前用户的 `Software\NekoFin\Player` 注册表项。
+
+常规启动不读取测试账号。在已配置 Windows 凭据管理器通用凭据 `Nekofin/Test/Jellyfin` 的开发机上，`--test-server` 使用该条目的服务器根地址、用户名和密码登录，并将该账号加入现有登录列表。地址取自凭据备注。以下验证和预览模式不读写常规登录记录。`--verify-screens` 逐页检查真实片库、账号管理、轮播和设置页面，`--verify-playback` 静音验证视频帧和播放进度，`--preview-player` 打开静音的交互式播放预览，可通过环境变量 `NEKOFIN_PREVIEW_ITEM` 指定 Jellyfin 的 32 位媒体 ID。请勿将凭据写入源码或命令行。
 
 ## 技术栈
 

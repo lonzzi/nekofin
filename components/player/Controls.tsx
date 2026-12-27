@@ -1,4 +1,4 @@
-import { isMacCatalyst } from '@/lib/platform';
+import { isDesktop, isMacCatalyst } from '@/lib/platform';
 import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -74,7 +74,7 @@ export function Controls() {
           style={[StyleSheet.absoluteFill, { zIndex: 10 }]}
         >
           <ContentOverlayScrim />
-          <TopOverlayGradient compact={isMacCatalyst} />
+          <TopOverlayGradient compact={isDesktop} />
           <BottomOverlayGradient />
           <TopControls />
           <BottomControls />

@@ -3,12 +3,12 @@ set -euo pipefail
 
 mode=${1:-run}
 case "$mode" in
-  run|--verify|--logs|--debug|--telemetry) ;;
-  *) echo "Usage: $0 [run|--verify|--logs|--debug|--telemetry]" >&2; exit 2 ;;
+  run|--verify|--logs|--debug|--telemetry|--dmg) ;;
+  *) echo "Usage: $0 [run|--verify|--logs|--debug|--telemetry|--dmg]" >&2; exit 2 ;;
 esac
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-base="$HOME/workspace/Codex/nekofin-macos"
+base="${NEKOFIN_MAC_BUILD_ROOT:-$HOME/workspace/Codex/nekofin-macos}"
 work="$base/work"
 app="$base/nekofin.app"
 binary="$app/Contents/MacOS/nekofin"
@@ -70,6 +70,26 @@ xcodebuild -workspace ios/nekofin.xcworkspace -scheme nekofin -configuration Rel
     exit 1
   }
 
+built="$work/DerivedData/Build/Products/Release-maccatalyst/nekofin.app"
+if [[ "$mode" == --dmg ]]; then
+  # Package the build without launching or replacing a running copy.
+  version="${NEKOFIN_DESKTOP_VERSION:-$(node -p "require('./package.json').version")}"
+  [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?$ ]] || exit 2
+  out="${NEKOFIN_DIST_DIR:-$base/dist}"
+  mkdir -p "$out"
+  stage=$(mktemp -d "$work/tmp/dmg.XXXXXXXX")
+  trap 'rm -rf "$stage"' EXIT
+  ditto "$built" "$stage/NekoFin.app"
+  ln -s /Applications "$stage/Applications"
+  codesign --verify --deep --strict "$stage/NekoFin.app"
+  test -s "$stage/NekoFin.app/Contents/Resources/main.jsbundle"
+  test "$(plutil -extract UIApplicationSceneManifest.UIApplicationSupportsMultipleScenes raw "$stage/NekoFin.app/Contents/Info.plist")" = true
+  dmg="$out/NekoFin-$version-macOS-$(uname -m).dmg"
+  hdiutil create -ov -volname NekoFin -fs HFS+ -format UDZO -srcfolder "$stage" "$dmg"
+  hdiutil verify "$dmg"
+  exit 0
+fi
+
 # Only relaunch this copy, leaving any simulator or other checkout running.
 app_pid() {
   local pid
@@ -79,7 +99,7 @@ app_pid() {
   return 1
 }
 if pid=$(app_pid); then kill "$pid"; fi
-rsync -a --delete "$work/DerivedData/Build/Products/Release-maccatalyst/nekofin.app/" "$app/"
+rsync -a --delete "$built/" "$app/"
 echo "$app"
 if [[ "$mode" == --debug ]]; then exec lldb -- "$binary"; fi
 open -n "$app"

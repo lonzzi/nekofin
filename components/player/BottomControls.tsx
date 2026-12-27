@@ -1,6 +1,6 @@
 import { useCurrentTime } from '@/hooks/useCurrentTime';
 import { useTranslation } from '@/lib/i18n';
-import { isMacCatalyst } from '@/lib/platform';
+import { isDesktop } from '@/lib/platform';
 import { formatTimeWorklet } from '@/lib/utils';
 import { visibleChapters } from '@/services/media/segments';
 import { useCallback } from 'react';
@@ -20,8 +20,7 @@ import { TransportControls } from './TransportControls';
 import { useOverlayInsets } from './useOverlayInsets';
 import { usePlaybackCacheProgress } from './usePlaybackCache';
 
-// The macOS window toolbar retracts in full screen. Keep playback information
-// with the timeline so it follows the controls in either window mode.
+// Keep desktop playback information with the timeline in both window modes.
 function DesktopPlaybackInfo() {
   const { t: tr } = useTranslation();
   const {
@@ -148,7 +147,7 @@ export function BottomControls() {
       style={[styles.container, { bottom: bottomInset, left: leftInset, right: rightInset }]}
     >
       <View pointerEvents="box-none" style={[styles.content, { maxWidth: maxContentWidth }]}>
-        {isMacCatalyst && <DesktopPlaybackInfo />}
+        {isDesktop && <DesktopPlaybackInfo />}
         <View pointerEvents="box-none" style={styles.metadataRow}>
           <PlaybackInfoBadges cacheSample={prefetch.sample} />
           <Animated.Text pointerEvents="none" style={[styles.timeText, fadeAnimatedStyle]}>

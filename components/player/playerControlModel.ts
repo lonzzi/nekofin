@@ -3,6 +3,7 @@ import { DEFAULT_PLAYER_SEEK_SECONDS, parsePlayerSeekSeconds } from '@/lib/playe
 
 import type { PlayerControlsState } from './playerControlsState';
 
+export const DESKTOP_DOUBLE_CLICK_MS = 220;
 export const PLAYER_SEEK_INTERVAL_MS = DEFAULT_PLAYER_SEEK_SECONDS * 1000;
 
 export type PlayerTransportActionKey =

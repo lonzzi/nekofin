@@ -8,6 +8,7 @@ import {
 import { SettingsActionTitle, SettingsTitle } from '@/components/ui/SettingsVisual';
 import { useMediaServers } from '@/lib/contexts/MediaServerContext';
 import { useTranslation } from '@/lib/i18n';
+import { isWindows } from '@/lib/platform';
 import { groupServerAccounts, isSameMediaServer } from '@/lib/serverAccounts';
 import { withOuterTheme } from '@/lib/theme/OuterTheme';
 import type { MediaServerInfo } from '@/services/media/types';
@@ -92,13 +93,24 @@ function ServerAccountsScreen() {
             {accounts.map((account) => (
               <NativeSettingsSection key={account.id} title={account.username}>
                 <NativeSettingsItem
-                  title={<SettingsTitle>{tr('server.accountSettings')}</SettingsTitle>}
+                  title={
+                    <SettingsTitle>
+                      {isWindows ? tr('server.signInAgain') : tr('server.accountSettings')}
+                    </SettingsTitle>
+                  }
                   disclosure
                   onPress={() =>
-                    router.push({
-                      pathname: '/(tabs)/(servers)/server-config/[serverId]',
-                      params: { serverId: account.id },
-                    })
+                    router.push(
+                      isWindows
+                        ? {
+                            pathname: '/(tabs)/(servers)/add-server/[serverType]',
+                            params: { serverType: account.type, serverId: account.id },
+                          }
+                        : {
+                            pathname: '/(tabs)/(servers)/server-config/[serverId]',
+                            params: { serverId: account.id },
+                          },
+                    )
                   }
                 />
                 <NativeSettingsItem

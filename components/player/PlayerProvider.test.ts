@@ -12,6 +12,9 @@ const contexts: { surface?: PlayerContextValue; controls?: PlayerContextValue } 
 
 vi.mock('@/lib/i18n', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('@/lib/platform', () => ({
+  get isDesktop() {
+    return state.mac || state.platform === 'windows';
+  },
   get isMacCatalyst() {
     return state.mac;
   },
@@ -113,9 +116,10 @@ it('shares playback, lifecycle, controls and panels with the surface and its sib
   expect(playback.onPlayPause).toHaveBeenCalledOnce();
 });
 
-it('uses a compact overlay behind the Mac window title only on Catalyst', () => {
+it.each(['macOS', 'windows'])('uses a compact title overlay on %s', (platform) => {
   expect(render()).toContain('mobile-top-gradient');
-  state.mac = true;
+  if (platform === 'windows') state.platform = 'windows';
+  else state.mac = true;
   const html = render();
   expect(html).toContain('compact-titlebar');
   expect(html).not.toContain('mobile-top-gradient');
