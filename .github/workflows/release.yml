@@ -10,6 +10,10 @@ on:
         description: 'Existing version tag to release (v0.2.0 or v0.2.0-beta.1)'
         required: true
         type: string
+      recover_run:
+        description: 'Failed tag run ID (requires a draft with notes and verified Apple packages)'
+        required: false
+        type: string
 
 concurrency:
   group: release-${{ inputs.tag || github.ref_name }}
@@ -54,6 +58,7 @@ jobs:
       - name: Test release automation
         run: node --test .github/scripts/*.test.cjs
       - name: Resolve signed native runtime contracts
+        if: inputs.recover_run == ''
         id: runtime
         env:
           APP_VARIANT: production
@@ -66,6 +71,7 @@ jobs:
           node scripts/ota/runtime.mjs "build/nekofin-${NEKOFIN_RELEASE_TAG}-runtimes.json"
           node -e 'const fs=require("node:fs"); const m=JSON.parse(fs.readFileSync(`build/nekofin-${process.env.NEKOFIN_RELEASE_TAG}-runtimes.json`)); fs.appendFileSync(process.env.GITHUB_OUTPUT,`ios=${m.runtimes.ios}\nandroid=${m.runtimes.android}\n`);'
       - uses: actions/upload-artifact@v4
+        if: inputs.recover_run == ''
         with:
           name: native-runtimes-${{ steps.version.outputs.tag }}
           path: build/*-runtimes.json
@@ -77,6 +83,7 @@ jobs:
       ref: ${{ needs.prepare.outputs.sha }}
 
   build:
+    if: inputs.recover_run == ''
     name: Build release apps
     needs: prepare
     uses: ./.github/workflows/build-apps.yml
@@ -94,6 +101,7 @@ jobs:
     secrets: inherit
 
   notes:
+    if: inputs.recover_run == ''
     name: Generate bilingual release notes
     needs: prepare
     runs-on: ubuntu-latest
@@ -123,9 +131,14 @@ jobs:
   publish:
     name: Publish GitHub Release
     needs: [prepare, check, build, notes]
+    if: >-
+      !cancelled() && needs.prepare.result == 'success' && needs.check.result == 'success' &&
+      ((needs.build.result == 'success' && needs.notes.result == 'success') ||
+       (inputs.recover_run != '' && needs.build.result == 'skipped' && needs.notes.result == 'skipped'))
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: read
     env:
       RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
       PRERELEASE: ${{ needs.prepare.outputs.prerelease }}
@@ -136,7 +149,25 @@ jobs:
           ref: ${{ needs.prepare.outputs.sha }}
           fetch-depth: 0
 
+      - name: Recover Apple packages from a draft for the same tag
+        if: inputs.recover_run != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.recover_run }}
+        run: |
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" | jq -e \
+            --arg sha "$(git rev-parse HEAD)" --arg tag "$RELEASE_TAG" '
+              .path == ".github/workflows/release.yml" and .event == "push" and
+              .head_branch == $tag and .head_sha == $sha and .status == "completed"'
+          gh release view "$RELEASE_TAG" --json isDraft,body,assets | jq -e '
+            .isDraft and (.body | length > 0) and (.assets | length == 3)'
+          gh release download "$RELEASE_TAG" -D artifacts/ios \
+            -p "nekofin-$RELEASE_TAG-ios-unsigned.ipa" -p "nekofin-$RELEASE_TAG-ios-source.json"
+          gh release download "$RELEASE_TAG" -D artifacts/mac -p "nekofin-$RELEASE_TAG-macos-arm64.dmg"
+
       - name: Download generated release notes
+        if: inputs.recover_run == ''
         uses: actions/download-artifact@v4
         with:
           name: release-notes-${{ needs.prepare.outputs.tag }}
@@ -146,9 +177,12 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: android-production-${{ needs.prepare.outputs.tag }}
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.recover_run || github.run_id }}
           path: artifacts/android
 
       - name: Download iOS artifact
+        if: inputs.recover_run == ''
         uses: actions/download-artifact@v4
         with:
           name: ios-release-${{ needs.prepare.outputs.tag }}
@@ -157,9 +191,12 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: windows-x64
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.recover_run || github.run_id }}
           path: artifacts/windows
 
       - uses: actions/download-artifact@v4
+        if: inputs.recover_run == ''
         with:
           name: macos-arm64
           path: artifacts/mac
@@ -177,7 +214,32 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: native-runtimes-${{ needs.prepare.outputs.tag }}
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.recover_run || github.run_id }}
           path: release
+
+      - name: Match recovered IPA to the original runtime and build number
+        if: inputs.recover_run != ''
+        run: |
+          python3 - <<'PY'
+          import json, os, plistlib, zipfile
+          from pathlib import Path
+          base = 'release/nekofin-' + os.environ['RELEASE_TAG']
+          contract = json.loads(Path(base + '-runtimes.json').read_text())
+          metadata = json.loads(Path(base + '-ios-source.json').read_text())
+          ipa = Path(base + '-ios-unsigned.ipa')
+          with zipfile.ZipFile(ipa) as archive:
+              root = 'Payload/nekofin.app/'
+              info = plistlib.loads(archive.read(root + 'Info.plist'))
+              expo = plistlib.loads(archive.read(root + 'Expo.plist'))
+              assert info['CFBundleIdentifier'] == metadata['bundleIdentifier'] == 'com.lonzzi.nekofin'
+              assert int(info['DTSDKName'].removeprefix('iphoneos').split('.')[0]) >= 27
+              assert info['CFBundleShortVersionString'] == metadata['version']
+              assert info['CFBundleVersion'] == metadata['buildVersion'] == contract['iosBuildNumber']
+              assert metadata['size'] == ipa.stat().st_size
+              assert metadata['tag'] == contract['releaseTag'] == os.environ['RELEASE_TAG']
+              assert expo['EXUpdatesRuntimeVersion'] == contract['runtimes']['ios']
+          PY
 
       - name: Checksum installers and runtime contracts
         run: |

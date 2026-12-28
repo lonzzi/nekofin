@@ -42,6 +42,13 @@ tag 是发布版本号的来源。工作流会在计算运行时和构建两个�
 
 ## 产物与失败重试
 
+如果 Apple 构建机未分配成功，而 Android 和 Windows 已成功，可以从同一标签恢复发布。
+
+1. 从原 Release 任务下载 `native-runtimes-<tag>`，使用其中的构建号、运行时和更新地址，在同一提交上按 Build Apps 步骤构建并校验 IPA 和 DMG。保留原任务生成的运行时契约。
+2. 为原标签创建 GitHub 预发布或正式版草稿，填写双语说明，只上传按下方命名的 IPA、iOS 侧载元数据和 DMG。
+3. 在 Release 手动运行界面填写原标签，`recover_run` 填写原任务的数字 ID。流程会检查原任务已经结束且来自同一标签和提交，复用原 Android、Windows 和运行时产物，核对 IPA 后统一发布。普通发布留空该字段。
+
+
 四个平台都构建成功后，Release 才会发布，包含：
 
 - `nekofin-v0.2.0-beta.1-android-arm64.apk`
