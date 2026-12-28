@@ -3,8 +3,8 @@ const { setTimeout: delay } = require('node:timers/promises');
 const API = 'https://openrouter.ai/api/v1';
 const MODEL = 'dots-studio/dots-3-note-preview:free';
 const FALLBACK_MODEL = 'openrouter/free';
-const BATCH_SIZE = 12;
-const PROMPT = `你是一名熟悉移动媒体播放器的中英双语发布说明编辑。输入 JSON 包含 NekoFin 的项目介绍，以及本版本真实的提交标题、正文、修改文件和部分代码差异。
+const BATCH_SIZE = 4;
+const PROMPT = `你是一名熟悉桌面和移动媒体播放器的中英双语发布说明编辑。输入 JSON 包含 NekoFin 的项目介绍，以及本版本真实的提交标题、正文、修改文件和部分代码差异。
 
 请阅读这些上下文，为每条提交撰写一条面向用户的简体中文更新说明和含义一致的英文说明。项目介绍只用于理解应用用途，不能据此编造本版本新增或修复的功能。代码差异能解释标题中的缩写和具体行为；差异节选不完整时，不能推断未展示的额外改动。
 
@@ -103,7 +103,9 @@ function validateEntries(response, commits) {
     throw new Error('The model did not return valid release-note JSON.');
   }
   if (!Array.isArray(entries) || entries.length !== commits.length) {
-    throw new Error('Incomplete release-note generation.');
+    const error = new Error('Incomplete release-note generation.');
+    error.code = 'INCOMPLETE_ENTRIES';
+    throw error;
   }
   return entries.map((entry, index) => {
     if (entry?.sha !== commits[index].sha) throw new Error('Release-note identity mismatch.');
@@ -148,7 +150,23 @@ async function generateBatch(model, context, options, maxAttempts) {
     options,
     maxAttempts,
   );
-  const entries = validateEntries(response, context.commits);
+  let entries;
+  try {
+    entries = validateEntries(response, context.commits);
+  } catch (error) {
+    // A router may omit commits even when it returns valid JSON and reports success.
+    // Discard the partial batch and preserve commit order when retrying smaller groups.
+    if (error.code !== 'INCOMPLETE_ENTRIES' || context.commits.length < 2 || maxAttempts === 1) {
+      throw error;
+    }
+    const middle = Math.ceil(context.commits.length / 2);
+    const retry = (commits) => generateBatch(model, { ...context, commits }, options, 1);
+    options.log('Incomplete release notes. Retrying in two smaller batches.');
+    return [
+      ...(await retry(context.commits.slice(0, middle))),
+      ...(await retry(context.commits.slice(middle))),
+    ];
+  }
   options.log(
     `Generated ${entries.length} bilingual entries with ${response.model || model} in ${((Date.now() - started) / 1_000).toFixed(2)}s (cost: ${response.usage?.cost == null ? 'not reported' : 'USD 0'}).`,
   );

@@ -290,3 +290,17 @@ test('switches after invalid output and regenerates only the failed batch', asyn
   assert.deepEqual(requestedModels(calls), [MODEL, MODEL, FALLBACK_MODEL, FALLBACK_MODEL]);
   assert.equal(calls.filter((call) => call.url.endsWith('/models')).length, 1);
 });
+
+test('recovers incomplete router results without accepting partial entries', async () => {
+  const sizes = [];
+  const { options } = harness({
+    model: routerCatalog,
+    inference(init) {
+      const batch = JSON.parse(JSON.parse(init.body).messages[1].content).commits;
+      sizes.push(batch.length);
+      return Response.json(response(generated(batch.slice(0, 1))));
+    },
+  });
+  assert.deepEqual(await generateBilingualEntries(context, options), generated());
+  assert.deepEqual(sizes, [2, 1, 1]);
+});
