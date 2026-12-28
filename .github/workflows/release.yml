@@ -207,7 +207,7 @@ jobs:
           cp artifacts/android/*.apk "release/nekofin-${RELEASE_TAG}-android-arm64.apk"
           cp artifacts/windows/*-Setup.exe "release/nekofin-${RELEASE_TAG}-windows-x64-setup.exe"
           cp artifacts/windows/*-Portable.zip "release/nekofin-${RELEASE_TAG}-windows-x64-portable.zip"
-          cp artifacts/mac/*-macOS-arm64.dmg "release/nekofin-${RELEASE_TAG}-macos-arm64.dmg"
+          cp artifacts/mac/*-arm64.dmg "release/nekofin-${RELEASE_TAG}-macos-arm64.dmg"
           cp artifacts/ios/*.ipa "release/nekofin-${RELEASE_TAG}-ios-unsigned.ipa"
           cp artifacts/ios/*-ios-source.json "release/nekofin-${RELEASE_TAG}-ios-source.json"
 
