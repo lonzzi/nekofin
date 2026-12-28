@@ -127,7 +127,7 @@ function publish(
     prerelease = false,
     state = 'missing',
     failUpload = false,
-    missingAsset = false,
+    missingAsset = null,
     runtimeAsset = false,
   } = {},
 ) {
@@ -141,9 +141,12 @@ function publish(
   for (const name of [
     `nekofin-${tag}-android-arm64.apk`,
     `nekofin-${tag}-ios-unsigned.ipa`,
+    `nekofin-${tag}-windows-x64-setup.exe`,
+    `nekofin-${tag}-windows-x64-portable.zip`,
+    `nekofin-${tag}-macos-arm64.dmg`,
     'SHA256SUMS',
   ]) {
-    if (!missingAsset || !name.endsWith('.ipa')) {
+    if (!missingAsset || !name.endsWith(missingAsset)) {
       writeFileSync(path.join(directory, 'release', name), 'test asset');
     }
   }
@@ -200,6 +203,9 @@ test('publishes stable assets from a draft and marks the release as latest', (t)
   assert.ok(result.calls[1].includes('release/notes.md'));
   assert.ok(result.calls[2].includes('release/nekofin-v0.2.0-android-arm64.apk'));
   assert.ok(result.calls[2].includes('release/nekofin-v0.2.0-ios-unsigned.ipa'));
+  assert.ok(result.calls[2].includes('release/nekofin-v0.2.0-windows-x64-setup.exe'));
+  assert.ok(result.calls[2].includes('release/nekofin-v0.2.0-windows-x64-portable.zip'));
+  assert.ok(result.calls[2].includes('release/nekofin-v0.2.0-macos-arm64.dmg'));
   assert.ok(result.calls[2].includes('release/SHA256SUMS'));
   assert.ok(result.calls[3].includes('--draft=false'));
   assert.ok(result.calls[3].includes('--prerelease=false'));
@@ -247,9 +253,11 @@ test('does not publish when an asset upload fails', (t) => {
   );
 });
 
-test('rejects incomplete assets before creating a release', (t) => {
-  const result = publish(t, { missingAsset: true });
-  assert.notEqual(result.status, 0);
-  assert.match(result.stderr, /Missing or empty release asset/);
-  assert.deepEqual(result.calls, []);
-});
+for (const missingAsset of ['.apk', '.ipa', '.exe', '.zip', '.dmg']) {
+  test(`rejects missing ${missingAsset} before creating a release`, (t) => {
+    const result = publish(t, { missingAsset });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /Missing or empty release asset/);
+    assert.deepEqual(result.calls, []);
+  });
+}

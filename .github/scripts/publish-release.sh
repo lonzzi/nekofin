@@ -13,6 +13,9 @@ esac
 assets=(
   "release/nekofin-${RELEASE_TAG}-android-arm64.apk"
   "release/nekofin-${RELEASE_TAG}-ios-unsigned.ipa"
+  "release/nekofin-${RELEASE_TAG}-windows-x64-setup.exe"
+  "release/nekofin-${RELEASE_TAG}-windows-x64-portable.zip"
+  "release/nekofin-${RELEASE_TAG}-macos-arm64.dmg"
   'release/SHA256SUMS'
 )
 # Runtime contracts are produced by the Release workflow for OTA-capable builds.

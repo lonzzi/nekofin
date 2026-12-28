@@ -33,13 +33,22 @@ function validateRepository(repository) {
   return repository;
 }
 
-function assetNames(tag) {
+function desktopDownloads(tag) {
+  return [
+    ['Windows x64 Setup', `nekofin-${tag}-windows-x64-setup.exe`],
+    ['Windows x64 Portable', `nekofin-${tag}-windows-x64-portable.zip`],
+    ['macOS Apple silicon', `nekofin-${tag}-macos-arm64.dmg`],
+  ];
+}
+
+function assetNames(tag, desktop = true) {
   parseReleaseTag(tag);
   return [
     `nekofin-${tag}-android-arm64.apk`,
     `nekofin-${tag}-ios-unsigned.ipa`,
     `nekofin-${tag}-runtimes.json`,
     `nekofin-${tag}-ios-source.json`,
+    ...(desktop ? desktopDownloads(tag).map(([, name]) => name) : []),
     'SHA256SUMS',
   ];
 }
@@ -50,7 +59,7 @@ async function digestFile(filename) {
   return hash.digest('hex');
 }
 
-async function validateAssets(directory, tag) {
+async function validateAssets(directory, tag, desktop = true) {
   const checksums = new Map();
   for (const line of readFileSync(path.join(directory, 'SHA256SUMS'), 'utf8')
     .trim()
@@ -61,7 +70,7 @@ async function validateAssets(directory, tag) {
     checksums.set(match[2], match[1]);
   }
   const assets = [];
-  for (const name of assetNames(tag)) {
+  for (const name of assetNames(tag, desktop)) {
     const filename = path.join(directory, name);
     const size = statSync(filename).size;
     if (!size) throw new Error(`Empty release asset: ${name}`);
@@ -78,7 +87,7 @@ function withoutMirrorNotes(body) {
   return (body || '').replace(new RegExp(`${START}[\\s\\S]*?${END}\\n?`, 'g'), '').trimEnd();
 }
 
-function withMirrorNotes(body, repository, tag) {
+function withMirrorNotes(body, repository, tag, desktop = true) {
   validateRepository(repository);
   const names = assetNames(tag);
   const base = `https://cnb.cool/${repository}/-/releases`;
@@ -88,6 +97,11 @@ function withMirrorNotes(body, repository, tag) {
     `- [CNB Release](${base}/tag/${encodeURIComponent(tag)})\n` +
     `- [Android arm64 APK](${download}/${encodeURIComponent(names[0])})\n` +
     `- [iOS 未签名 IPA / unsigned IPA](${download}/${encodeURIComponent(names[1])})\n` +
+    (desktop
+      ? desktopDownloads(tag)
+          .map(([label, name]) => `- [${label}](${download}/${encodeURIComponent(name)})\n`)
+          .join('')
+      : '') +
     `- [SHA256SUMS](${download}/SHA256SUMS)\n${END}\n`
   );
 }
@@ -303,8 +317,14 @@ async function main(env = process.env, { run = execFileSync, fetchImpl = fetch }
   const githubRepository = env.GITHUB_REPOSITORY || 'lonzzi/nekofin';
   const gh = (...args) => run('gh', [...args, '--repo', githubRepository], { encoding: 'utf8' });
   const readSource = () =>
-    JSON.parse(gh('release', 'view', tag, '--json', 'tagName,name,body,isDraft,isPrerelease,url'));
+    JSON.parse(
+      gh('release', 'view', tag, '--json', 'tagName,name,body,isDraft,isPrerelease,url,assets'),
+    );
   const source = readSource();
+  // Published mobile-only tags can still be mirrored. Require the full trio if any is present.
+  const desktop = desktopDownloads(tag).some(([, name]) =>
+    source.assets.some((asset) => asset.name === name),
+  );
   if (source.isDraft) throw new Error('The GitHub Release must be published before mirroring.');
   const directory = mkdtempSync(path.join(tmpdir(), 'nekofin-cnb-'));
   try {
@@ -315,9 +335,9 @@ async function main(env = process.env, { run = execFileSync, fetchImpl = fetch }
       tag,
       '--dir',
       directory,
-      ...assetNames(tag).flatMap((name) => ['--pattern', name]),
+      ...assetNames(tag, desktop).flatMap((name) => ['--pattern', name]),
     );
-    const assets = await validateAssets(directory, tag);
+    const assets = await validateAssets(directory, tag, desktop);
     console.log(`Syncing the source tag and installer release to CNB for ${tag}...`);
     const commit = syncGitTag(repository, env.CNB_TOKEN, tag, { run, env });
     const url = await mirrorRelease({
@@ -331,7 +351,7 @@ async function main(env = process.env, { run = execFileSync, fetchImpl = fetch }
     });
     // Read again to preserve edits made while large installers were being mirrored.
     const current = readSource();
-    const notes = withMirrorNotes(current.body, repository, tag);
+    const notes = withMirrorNotes(current.body, repository, tag, desktop);
     if (notes !== current.body) {
       const filename = path.join(directory, 'release-notes.md');
       writeFileSync(filename, notes);

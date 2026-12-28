@@ -21,6 +21,7 @@ const tag = 'v0.2.0-beta.1';
 const root = `https://api.cnb.cool/${repository}/-/releases`;
 const source = {
   tagName: tag,
+  assets: assetNames(tag).map((name) => ({ name })),
   name: tag,
   isDraft: false,
   isPrerelease: true,
@@ -147,9 +148,17 @@ test('accepts nested CNB organizations and rejects URLs and unsafe paths', () =>
 
 test('requires complete installers and metadata with matching SHA-256 checksums', async (t) => {
   const f = fixture(t);
-  assert.equal((await validateAssets(f.directory, tag)).length, 5);
+  assert.equal((await validateAssets(f.directory, tag)).length, 8);
   writeFileSync(path.join(f.directory, assetNames(tag)[0]), 'tampered installer');
   await assert.rejects(validateAssets(f.directory, tag), /checksum mismatch/);
+});
+
+test('requires all desktop packages together while allowing older mobile-only mirrors', async (t) => {
+  const f = fixture(t);
+  rmSync(path.join(f.directory, `nekofin-${tag}-macos-arm64.dmg`));
+  await assert.rejects(validateAssets(f.directory, tag), /ENOENT/);
+  assert.equal((await validateAssets(f.directory, tag, false)).length, 5);
+  assert.ok(!withMirrorNotes(source.body, repository, tag, false).includes('Windows'));
 });
 
 test('rejects duplicate checksum entries and missing metadata', async (t) => {
@@ -168,6 +177,9 @@ test('adds version-specific download links without losing or duplicating release
   assert.ok(notes.startsWith(source.body));
   assert.ok(notes.includes(`https://cnb.cool/${repository}/-/releases/tag/${tag}`));
   assert.ok(notes.includes(`download/${tag}/nekofin-${tag}-android-arm64.apk`));
+  for (const suffix of ['windows-x64-setup.exe', 'windows-x64-portable.zip', 'macos-arm64.dmg']) {
+    assert.ok(notes.includes(`download/${tag}/nekofin-${tag}-${suffix}`));
+  }
   assert.equal(withMirrorNotes(notes, repository, tag), notes);
   const updated = withMirrorNotes(notes + '\nA user edit.', 'lonzzi/new-mirror', tag);
   assert.ok(updated.includes('A user edit.'));
@@ -181,13 +193,13 @@ test('creates a draft, confirms all uploads, publishes a beta and verifies anony
   assert.equal(created.draft, true);
   assert.equal(created.make_latest, 'false');
   assert.equal(created.target_commitish, 'a'.repeat(40));
-  assert.equal(f.uploads.size, 5);
+  assert.equal(f.uploads.size, 8);
   for (const call of f.calls.filter((call) => call.url.endsWith('/asset-upload-url'))) {
     assert.equal(JSON.parse(call.body).ttl, 0);
   }
   assert.equal(
     f.calls.filter((call) => call.url.includes('/asset-upload-confirmation/')).length,
-    5,
+    8,
   );
   assert.deepEqual(JSON.parse(f.calls.find((call) => call.method === 'PATCH').body), {
     draft: false,
@@ -222,14 +234,14 @@ test('resumes drafts without recreating a CNB release', async (t) => {
     f.calls.some((call) => call.url === root),
     false,
   );
-  assert.equal(f.uploads.size, 5);
+  assert.equal(f.uploads.size, 8);
 });
 
 test('reconciles an accepted creation request after the response connection closes', async (t) => {
   const f = fixture(t, { ambiguousCreate: true });
   await mirror(f);
   assert.equal(f.calls.filter((call) => call.url === root).length, 1);
-  assert.equal(f.uploads.size, 5);
+  assert.equal(f.uploads.size, 8);
 });
 
 test('retries temporary read failures without retrying permission errors', async () => {
@@ -249,7 +261,7 @@ test('checks published mirrors without replacing their assets or changing Latest
     f.calls.some((call) => call.method === 'POST' || call.method === 'PATCH'),
     false,
   );
-  assert.equal(f.calls.filter((call) => call.url.startsWith('https://cnb.cool/')).length, 5);
+  assert.equal(f.calls.filter((call) => call.url.startsWith('https://cnb.cool/')).length, 8);
 });
 
 test('upload failures leave a draft unpublished and renew signed URLs on retry', async (t) => {

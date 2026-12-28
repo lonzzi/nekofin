@@ -57,6 +57,10 @@ on:
         required: false
         default: ''
         type: string
+      desktop_version:
+        description: 'Also build macOS and Windows installers for this version'
+        type: string
+        default: ''
       ios_runtime:
         required: false
         default: ''
@@ -209,7 +213,7 @@ jobs:
           if-no-files-found: error
 
   build-ios:
-    name: Build iOS
+    name: ${{ inputs.desktop_version && 'Build iOS and macOS' || 'Build iOS' }}
     # Linking against iOS 26 makes large titles disappear during interactive pop on iOS 27.
     runs-on: xcode-27
     if: ${{ inputs.platform == 'ios' || inputs.platform == 'both' }}
@@ -280,6 +284,7 @@ jobs:
             -scheme nekofin \
             -configuration "$BUILD_CONFIGURATION" \
             -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/ios-derived" \
             -archivePath build/nekofin.xcarchive \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGN_IDENTITY="" \
@@ -310,3 +315,66 @@ jobs:
             ${{ env.IPA_NAME }}
             *-ios-source.json
           if-no-files-found: error
+
+      # Reuse the allocated Apple runner. Catalyst stages its own Expo project.
+      - name: Build and verify Catalyst DMG
+        if: inputs.desktop_version != ''
+        env:
+          NEKOFIN_DESKTOP_VERSION: ${{ inputs.desktop_version }}
+          NEKOFIN_MAC_BUILD_ROOT: ${{ runner.temp }}/nekofin
+          NEKOFIN_DIST_DIR: ${{ github.workspace }}/dist
+          HUSKY: '0'
+        run: |
+          test "$(uname -m)" = arm64
+          rm -rf "$RUNNER_TEMP/ios-derived" build/nekofin.xcarchive Payload
+          unset NEKOFIN_NATIVE_RUNTIME NEKOFIN_IOS_BUILD_NUMBER NEKOFIN_OTA_URL EXPO_UPDATES_WORKFLOW_OVERRIDE
+          bash script/build_and_run.sh --dmg
+
+      - uses: actions/upload-artifact@v4
+        if: inputs.desktop_version != ''
+        with:
+          name: macos-arm64
+          path: dist/*-macOS-arm64.dmg
+          if-no-files-found: error
+          compression-level: 0
+
+  windows:
+    name: Windows x64
+    if: inputs.desktop_version != ''
+    env:
+      HUSKY: '0'
+      VERSION: ${{ inputs.desktop_version }}
+    runs-on: windows-2025
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - run: npm ci --prefix desktop --no-audit
+      - name: Build Windows app
+        env:
+          EXPO_PUBLIC_DANDANPLAY_API_URL: ${{ secrets.EXPO_PUBLIC_DANDANPLAY_API_URL }}
+        run: |
+          npm --prefix desktop pkg set "version=$env:VERSION"
+          npm --prefix desktop run build
+      - name: Package and verify Setup and Portable
+        shell: pwsh
+        run: |
+          if (!(Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup --version=6.4.3 --yes --no-progress
+            if ($LASTEXITCODE) { throw 'Cannot install Inno Setup' }
+          }
+          ./desktop/package.ps1 -Version $env:VERSION -Verify
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64
+          path: |
+            dist/*-Setup.exe
+            dist/*-Portable.zip
+          if-no-files-found: error
+          compression-level: 0

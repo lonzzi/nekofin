@@ -69,9 +69,9 @@ Android 画中画需要重新构建原生安装包，不能仅通过 OTA 启用�
 
 ### 桌面版安装与发布
 
-在 [GitHub Releases](https://github.com/lonzzi/nekofin/releases) 中选择以 NekoFin Desktop 开头的版本。Windows x64 可使用 Setup 安装到当前用户，也可以完整解压 Portable ZIP 后打开 Nekofin.exe。两者共用当前用户的账号和设置。Apple 芯片 Mac 使用 DMG，打开后将 NekoFin 拖到「应用程序」。Windows 包未签名，Mac 版使用临时签名，未经 Apple 公证，系统可能阻止运行。
+在 [GitHub Releases](https://github.com/lonzzi/nekofin/releases) 中选择含桌面安装包的版本。Windows x64 可使用 Setup 安装到当前用户，也可以完整解压 Portable ZIP 后打开 Nekofin.exe。两者共用当前用户的账号和设置。Apple 芯片 Mac 使用 DMG，打开后将 NekoFin 拖到「应用程序」。Windows 包未签名，Mac 版使用临时签名，未经 Apple 公证，系统可能阻止运行。
 
-推送到 `codex/desktop` 时，[Desktop 工作流](.github/workflows/desktop.yml) 运行共享测试并分别打包两端。在桌面分支上推送形如 `desktop-v0.1.0-beta.1` 的标签会在两端验证通过后发布这三个文件和 `SHA256SUMS`。带预发布后缀的标签会标记为预发布版。桌面标签与移动端的 `v*` 发布流程分开。
+推送到 `codex/desktop` 时只运行[类型检查和测试](.github/workflows/desktop.yml)。推送版本标签（如 `v0.2.0-beta.1`）后，[Release 工作流](.github/workflows/release.yml) 将 Windows、macOS、Android 和 iOS 安装包与 `SHA256SUMS` 发布到同一个版本。
 
 ### 在 Mac 上试运行
 
@@ -148,7 +148,7 @@ React Native · Expo · Expo Router · MPV · TypeScript
 
 点按图片会直接唤起对应工具；系统可能询问是否打开应用。无法唤起时，复制上方对应的 JSON 源地址，在工具中手动添加。应用内「帮助与关于 → 更新源」可选择 GitHub / CNB，同时用于安装包和资源热更新的检查、下载及自动更新。iOS 安装包由侧载工具下载、签名和安装。
 
-版本 tag 自动生成中英双语更新说明，设置构建版本并发布 APK、未签名 IPA 和校验文件；发布成功后自动把版本号同步回 `main`。在线更新通过 GitHub Actions 单独发布，详见[发布流程](docs/releasing.md)。
+版本 tag 自动生成中英双语更新说明，设置构建版本并发布 APK、未签名 IPA、Windows 安装版和便携版、macOS DMG 及校验文件；发布成功后自动把版本号同步回 `main`。在线更新通过 GitHub Actions 单独发布，详见[发布流程](docs/releasing.md)。
 
 ## 致谢
 

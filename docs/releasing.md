@@ -4,11 +4,11 @@
 
 | 目的                                     | 操作                                           | 工作流             |
 | ---------------------------------------- | ---------------------------------------------- | ------------------ |
-| 新 APK/IPA，包括原生组件、依赖或权限变更 | 推送 `vX.Y.Z` 或 `vX.Y.Z-beta.N` tag           | Release            |
+| 四端安装包，包括原生组件、依赖或权限变更 | 推送 `vX.Y.Z` 或 `vX.Y.Z-beta.N` tag           | Release            |
 | 兼容现有安装包的 JS、页面与资源更新      | 选择现有安装包的 `native_tag`，操作为 `update` | Publish OTA update |
 | 恢复某版安装包自带的资源                 | 选择该安装包的 `native_tag`，操作为 `rollback` | Publish OTA update |
 
-普通 `main` 推送不构建安装包。推送版本 tag 后，`Release` 工作流从 tag 设置版本、调用 `Build Apps` 构建 Android 和 iOS，再自动创建 GitHub Release。热更新通过 Actions 手动发布，使用已有安装包的标签作为目标。
+普通 `main` 推送不构建安装包。推送版本 tag 后，`Release` 工作流从 tag 设置版本、调用 `Build Apps` 构建 Android、iOS、Windows 和 macOS，再自动创建 GitHub Release。热更新通过 Actions 手动发布，使用已有安装包的标签作为目标。
 
 | Tag 示例         | 发布类型    | Latest |
 | ---------------- | ----------- | ------ |
@@ -42,15 +42,17 @@ tag 是发布版本号的来源。工作流会在计算运行时和构建两个�
 
 ## 产物与失败重试
 
-两个平台都构建成功后，Release 才会发布，包含：
+四个平台都构建成功后，Release 才会发布，包含：
 
 - `nekofin-v0.2.0-beta.1-android-arm64.apk`
 - `nekofin-v0.2.0-beta.1-ios-unsigned.ipa`：未签名，需要通过侧载工具签名安装。
+- `nekofin-v0.2.0-beta.1-windows-x64-setup.exe` 和 `nekofin-v0.2.0-beta.1-windows-x64-portable.zip`：未签名。
+- `nekofin-v0.2.0-beta.1-macos-arm64.dmg`：Apple 芯片，临时签名，未经公证。
 - `nekofin-v0.2.0-beta.1-runtimes.json`：热更新使用的双端原生运行时契约。
 - `nekofin-v0.2.0-beta.1-ios-source.json`：从实际 IPA 提取的侧载源元数据。
 - `SHA256SUMS`
 
-更新说明按当前 tag 与前一个已发布、且属于同一提交历史的版本 tag 之间的提交自动生成，包含中文和英文，按功能、修复、性能与其他改进分组。日志生成与 Android / iOS 构建在版本校验后并行运行；发布 job 等待三者成功，再读取日志产物，不重复生成。
+更新说明按当前 tag 与前一个已发布、且属于同一提交历史的版本 tag 之间的提交自动生成，包含中文和英文，按功能、修复、性能与其他改进分组。版本校验后，更新说明、共享测试、Android、Windows 和 Apple 构建并行运行。IPA 上传后，同一台 Apple 构建机清理归档，在独立目录构建 Catalyst DMG。Apple 任务失败后重跑会重新构建 IPA。普通手动移动端构建不打包桌面版。
 
 CI 通过 OpenRouter 生成缺失的双语条目，需要 Actions secret `OPENROUTER_API_KEY`。程序读取目标 tag 的 README、提交正文、修改文件和有长度限制的代码差异摘要，使用简短的双语编辑提示，每批最多 12 条，无需维护术语表。
 
@@ -74,7 +76,7 @@ iOS 发布构建使用 `xcode-27` runner 和 Xcode 27.0，EAS 的 iOS profiles �
 
 ## CNB 应用分发
 
-[CNB Releases](https://cnb.cool/lonzzi/nekofin/-/releases) 提供额外的公开下载入口。配置完成后，GitHub Release 公开会启动独立的 CNB 同步任务，复用该版本的 APK、未签名 IPA、运行时契约、侧载元数据和 `SHA256SUMS`，无需重新构建。iOS IPA 仍需通过侧载工具签名安装。
+[CNB Releases](https://cnb.cool/lonzzi/nekofin/-/releases) 提供额外的公开下载入口。配置完成后，GitHub Release 公开会启动独立的 CNB 同步任务，复用该版本的 APK、未签名 IPA、桌面安装包、运行时契约、侧载元数据和 `SHA256SUMS`，无需重新构建。iOS IPA 仍需通过侧载工具签名安装。
 
 一次性设置：
 
@@ -82,7 +84,7 @@ iOS 发布构建使用 `xcode-27` runner 和 Xcode 27.0，EAS 的 iOS profiles �
 2. 创建仅用于该仓库的访问令牌，授予 `repo-code`（Git 客户端凭据）和 `repo-release` 读写权限，保存为 GitHub Actions secret `CNB_TOKEN`。
 3. 添加 GitHub Actions variable `CNB_REPO=lonzzi/nekofin`，启用自动同步。未设置时，Release 工作流跳过 CNB 任务；设置后缺少 Token 或权限会明确报错。
 
-同步会检查下载文件的 SHA-256，将原始 Git 版本 tag 推到 CNB，再创建同名草稿 Release、上传并确认所有附件。附件设置永久保留；全部上传成功后才公开，beta / rc 不设为 Latest，补传旧正式版也不会降低已有 Latest。随后以匿名访问下载全部 CNB 附件并比对文件大小及 SHA-256，通过后才在 GitHub 说明中写入当前版本的 CNB Release、APK、IPA 和校验文件链接，保留原有更新日志及人工编辑。
+同步会检查下载文件的 SHA-256，将原始 Git 版本 tag 推到 CNB，再创建同名草稿 Release、上传并确认所有附件。附件设置永久保留；全部上传成功后才公开，beta / rc 不设为 Latest，补传旧正式版也不会降低已有 Latest。随后以匿名访问下载全部 CNB 附件并比对文件大小及 SHA-256，通过后才在 GitHub 说明中写入当前版本的 CNB Release、各平台安装包和校验文件链接，保留原有更新日志及人工编辑。
 
 CNB 同步与侧载源更新、版本号回写独立执行。同步失败时，GitHub 安装包仍可用，也不会写入未经验证的下载链接。可重跑失败任务，或手动运行 **Mirror release to CNB**，填写已公开的版本 tag，单独补传旧版本，无需重建应用。已有 CNB 草稿会继续上传；已公开 CNB 安装包不会被替换，只重新校验并补齐 GitHub 说明。Git tag 不强推，若同名 tag 指向不同源代码则停止并报错。
 
