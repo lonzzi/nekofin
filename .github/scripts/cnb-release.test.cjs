@@ -57,7 +57,12 @@ function fixture(t, options = {}) {
     tag_name: releaseTag,
     draft: state === 'draft',
     prerelease: releaseTag.includes('-'),
-    assets: [...uploads].map(([name, content]) => ({ name, size: content.length })),
+    assets: [...uploads].map(([name, content]) => ({
+      name,
+      size: content.length,
+      hash_algo: 'SHA256',
+      hash_value: createHash('sha256').update(content).digest('hex'),
+    })),
   });
   const json = (value, status = 200) => new Response(JSON.stringify(value), { status });
   const fetchImpl = async (url, init = {}) => {
@@ -235,6 +240,21 @@ test('resumes drafts without recreating a CNB release', async (t) => {
     false,
   );
   assert.equal(f.uploads.size, 8);
+});
+
+test('only skips draft uploads when both size and digest match', async (t) => {
+  const f = fixture(t, { state: 'draft' });
+  const [[first, original], [second, other]] = [...f.contents];
+  f.uploads.set(first, original);
+  f.uploads.set(second, Buffer.alloc(other.length));
+  await mirror(f);
+  const names = f.calls
+    .filter((call) => call.url.endsWith('/asset-upload-url'))
+    .map((call) => JSON.parse(call.body).asset_name);
+  assert.equal(names.length, 7);
+  assert.ok(!names.includes(first));
+  assert.ok(names.includes(second));
+  assert.deepEqual(f.uploads.get(second), other);
 });
 
 test('reconciles an accepted creation request after the response connection closes', async (t) => {

@@ -160,6 +160,7 @@ function createClient(token, fetchImpl = fetch) {
 async function uploadAsset(request, fetchImpl, releasePath, asset) {
   // A new signed URL is needed on each retry; never log signed URLs or response bodies.
   for (let attempt = 1; attempt <= 3; attempt += 1) {
+    console.log(`Uploading ${asset.name} (${asset.size} bytes, attempt ${attempt}/3)`);
     const urls = await request('POST', `${releasePath}/asset-upload-url`, {
       asset_name: asset.name,
       size: asset.size,
@@ -176,6 +177,14 @@ async function uploadAsset(request, fetchImpl, releasePath, asset) {
       throw new Error('CNB returned an invalid asset upload URL.');
     }
     const stream = createReadStream(asset.filename);
+    // A stalled PUT must not consume the entire job across three attempts.
+    const stalled = new AbortController();
+    let bytes = -1;
+    const watchdog = setInterval(() => {
+      if (stream.bytesRead === bytes) stalled.abort();
+      bytes = stream.bytesRead;
+    }, 60_000);
+    watchdog.unref();
     try {
       const response = await fetchImpl(upload.href, {
         method: 'PUT',
@@ -186,7 +195,7 @@ async function uploadAsset(request, fetchImpl, releasePath, asset) {
           'Content-Type': 'application/octet-stream',
           'Content-Length': String(asset.size),
         },
-        signal: AbortSignal.timeout(15 * 60_000),
+        signal: AbortSignal.any([stalled.signal, AbortSignal.timeout(15 * 60_000)]),
       });
       if (!response.ok) throw new Error('Upload failed.');
       await response.arrayBuffer();
@@ -196,6 +205,7 @@ async function uploadAsset(request, fetchImpl, releasePath, asset) {
     } catch {
       if (attempt === 3) throw new Error(`CNB upload failed after 3 attempts: ${asset.name}`);
     } finally {
+      clearInterval(watchdog);
       stream.destroy();
       await finished(stream).catch(() => {});
     }
@@ -281,7 +291,18 @@ async function mirrorRelease({
     throw new Error('CNB returned an unexpected release.');
   const releasePath = `${repoPath}/${encodeURIComponent(release.id)}`;
   if (release.draft) {
-    for (const asset of assets) await uploadAsset(request, fetchImpl, releasePath, asset);
+    for (const asset of assets) {
+      const remote = release.assets?.find((entry) => entry.name === asset.name);
+      if (
+        remote?.size === asset.size &&
+        remote.hash_algo?.toUpperCase().replace('-', '') === 'SHA256' &&
+        remote.hash_value?.toLowerCase() === asset.sha256
+      ) {
+        console.log(`Reusing verified draft asset: ${asset.name}`);
+        continue;
+      }
+      await uploadAsset(request, fetchImpl, releasePath, asset);
+    }
     const uploaded = await request('GET', releasePath);
     for (const asset of assets) {
       if (
