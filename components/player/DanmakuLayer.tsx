@@ -54,6 +54,7 @@ type DanmakuLayerProps = {
   comments: DandanComment[];
   density?: number;
   playbackRate?: number;
+  compensateLateStart?: boolean;
   viewport?: { width: number; height: number };
 } & Partial<DanmakuSettingsType>;
 
@@ -82,6 +83,8 @@ export function DanmakuLayer({
   curEpOffset = defaultSettings.curEpOffset,
   fontFamily = defaultSettings.fontFamily,
   fontWeight = defaultSettings.fontWeight,
+  outline = defaultSettings.outline,
+  compensateLateStart = false,
   viewport,
 }: DanmakuLayerProps) {
   const windowDimensions = useContentDimensions();
@@ -320,10 +323,13 @@ export function DanmakuLayer({
         continue;
       }
 
-      // A timer can wake up to one frame late. Place every accepted entry on
-      // the current media clock so lane occupancy, expiry, and animation all
-      // share one timestamp instead of making a late comment jump mid-flight.
-      const candidate = createDanmakuBullet(comment, nowMs);
+      // Renderers that can seek into a flight must use the original timestamp
+      // for lane occupancy too, even when several timers were coalesced.
+      const candidate = createDanmakuBullet(comment, compensateLateStart ? timeMs : nowMs);
+      if (compensateLateStart) {
+        candidate.startOffsetMs = (nowMs - timeMs) / safeRate;
+        candidate.createdAt = performance.now();
+      }
       const picked = pickDanmakuLane({
         bullet: candidate,
         collisionPolicy,
@@ -348,6 +354,7 @@ export function DanmakuLayer({
     scheduleNextWakeRef.current();
   }, [
     activeHardLimit,
+    compensateLateStart,
     createDanmakuBullet,
     getEstimatedPlaybackTime,
     lineHeight,
@@ -527,6 +534,7 @@ export function DanmakuLayer({
             fontSize={fontSize}
             fontFamily={fontFamily}
             fontWeight={fontWeight}
+            outline={outline}
             isPlaying={playbackState === 'playing'}
             playbackRate={safePlaybackRate}
           />
@@ -542,6 +550,7 @@ const MemoBullet = React.memo(Bullet, (previous, next) => {
     previous.fontSize !== next.fontSize ||
     previous.fontFamily !== next.fontFamily ||
     previous.fontWeight !== next.fontWeight ||
+    previous.outline !== next.outline ||
     previous.isPlaying !== next.isPlaying ||
     previous.playbackRate !== next.playbackRate
   ) {

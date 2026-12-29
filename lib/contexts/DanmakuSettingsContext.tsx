@@ -25,6 +25,7 @@ export type DanmakuSettingsType = {
   collisionPolicy: DanmakuCollisionPolicy;
   curEpOffset: number;
   fontFamily: string;
+  outline: boolean;
   fontWeight: TextStyle['fontWeight'];
 };
 
@@ -45,6 +46,7 @@ export const defaultSettings: DanmakuSettingsType = {
   collisionPolicy: 'avoid',
   curEpOffset: 0,
   fontFamily: '"Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif',
+  outline: true,
   fontWeight: '700',
 };
 
@@ -135,6 +137,10 @@ export function parseDanmakuSettings(savedSettings?: string): DanmakuSettingsTyp
           : defaultSettings.collisionPolicy,
       curEpOffset: finiteNumber(parsedSettings.curEpOffset, defaultSettings.curEpOffset, -5, 5),
       fontFamily,
+      outline:
+        typeof parsedSettings.outline === 'boolean'
+          ? parsedSettings.outline
+          : defaultSettings.outline,
       fontWeight,
     };
   } catch {

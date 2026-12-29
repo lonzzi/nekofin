@@ -14,6 +14,8 @@ export type ActiveBullet = {
   visibleMediaDurationMs: number;
   mode: DandanCommentMode;
   startOffsetMs: number;
+  /** Monotonic time when the renderer received a late-start offset. */
+  createdAt?: number;
   scheduledMs: number;
   textWidth: number;
 };

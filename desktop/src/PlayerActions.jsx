@@ -24,7 +24,11 @@ export function GestureHandler() {
       testID="player-surface-play-pause"
       style={StyleSheet.absoluteFill}
       disabled={controls.isPanelOpen || controls.isDragging}
-      onPress={() => {
+      onPress={(event) => {
+        if (event.nativeEvent.code) {
+          playback.onPlayPause();
+          return;
+        }
         // Resolve a double click before changing playback, just as on Mac.
         if (pending.current !== null) {
           clearTimeout(pending.current);

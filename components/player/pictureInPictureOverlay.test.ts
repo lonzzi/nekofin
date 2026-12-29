@@ -16,6 +16,7 @@ const settings: DanmakuSettingsType = {
   collisionPolicy: 'avoid',
   curEpOffset: 0,
   fontFamily: 'sans-serif',
+  outline: true,
   fontWeight: '700',
 };
 const comment = (overrides: Partial<DandanComment> = {}): DandanComment => ({

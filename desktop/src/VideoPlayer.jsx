@@ -19,6 +19,7 @@ import * as NativeComponentRegistry from 'react-native/Libraries/NativeComponent
 import { useDanmaku } from './Danmaku';
 import { episodesFor, player, prepareVideo, testServer } from './playback';
 import { useSharedValue } from './PlayerBindings';
+import { handlePlayerKey } from './playerKeys';
 import { usePlayerMenu } from './PlayerMenu';
 import { Desktop, useDesktop } from './runtime';
 import { useMpvTracks } from './useMpvTracks';
@@ -100,7 +101,7 @@ export function VideoPlayer({ request, session, close, changeEpisode }) {
     seekPreviewStartTime = useSharedValue(0);
   const isGestureSeekingActive = useSharedValue(false);
   currentTime.value = state.position;
-  const dm = useDanmaku(video?.detail, currentTime, state, viewport);
+  const dm = useDanmaku(video?.detail, currentTime, state, viewport, request.sampleComments);
   const { backwardSeconds, forwardSeconds } = usePlayerSeekSettings();
   const { seek } = dm;
   const manualSeek = useRef(null);
@@ -264,36 +265,37 @@ export function VideoPlayer({ request, session, close, changeEpisode }) {
     },
   };
   const onSeek = (position) => command('seek', state.duration * Math.min(1, Math.max(0, position)));
-  const onKey = (event) => {
-    const key = event.nativeEvent.key;
-    if (menu || panel) {
-      if (key === 'Escape') {
-        event.stopPropagation();
+  const heldKeys = useRef(new Set());
+  const onKey = (event, down) => {
+    const action = handlePlayerKey(event, down, heldKeys.current, !!(menu || panel));
+    switch (action) {
+      case 'escape':
         if (menu) dismissMenu();
-        else dismiss();
-      }
-      return;
+        else if (panel) dismiss();
+        else if (state.fullScreen) command('fullscreen', 0);
+        else close();
+        return;
+      case 'togglePause':
+        return onPlayPause();
+      case 'fullscreen':
+        return fullScreen.onToggle();
+      case 'mute':
+        command('mute', state.muted ? 0 : 1);
+        break;
+      case 'louder':
+      case 'quieter':
+        command('volume', state.volume + (action === 'louder' ? 0.05 : -0.05));
+        break;
+      case 'forward':
+      case 'back':
+        command(
+          'seek',
+          state.position + (action === 'forward' ? forwardSeconds : -backwardSeconds) * 1000,
+        );
+        break;
+      default:
+        return;
     }
-    if (key === 'Escape') {
-      if (state.fullScreen) command('fullscreen', 0);
-      else close();
-      return;
-    }
-    if (key === ' ' || key === 'Space' || key === 'Spacebar') onPlayPause();
-    else if (key === 'f' || key === 'F' || key === 'F11') {
-      event.stopPropagation();
-      fullScreen.onToggle();
-      return;
-    } else if (key === 'm' || key === 'M') command('mute', state.muted ? 0 : 1);
-    else if (key === 'ArrowUp' || key === 'ArrowDown')
-      command('volume', state.volume + (key === 'ArrowUp' ? 0.05 : -0.05));
-    else if (key === 'ArrowLeft' || key === 'ArrowRight')
-      command(
-        'seek',
-        state.position + (key === 'ArrowRight' ? forwardSeconds : -backwardSeconds) * 1000,
-      );
-    else return;
-    event.stopPropagation();
     reveal();
   };
   const playback = {
@@ -368,7 +370,9 @@ export function VideoPlayer({ request, session, close, changeEpisode }) {
         focusable
         enableFocusRing={false}
         style={styles.root}
-        onKeyDown={onKey}
+        onKeyDownCapture={(event) => onKey(event, true)}
+        onKeyUpCapture={(event) => onKey(event, false)}
+        onBlur={() => heldKeys.current.clear()}
         onPointerMove={reveal}
       >
         <Video

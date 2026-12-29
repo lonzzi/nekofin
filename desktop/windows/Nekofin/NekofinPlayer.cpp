@@ -2,6 +2,7 @@
 #include "Nekofin.h"
 #include "NativeModules.h"
 #include "TestServer.h"
+#include <chrono>
 #include <commdlg.h>
 #include <d3d11.h>
 #include <d3d10.h>
@@ -237,11 +238,13 @@ struct Video : std::enable_shared_from_this<Video> {
     const auto subtitle = Number("sid", -1);
     hasSubtitles = subtitle > 0;
     auto position = Number("time-pos");
+    const auto sampledAt = std::chrono::duration<double, std::milli>(
+        std::chrono::system_clock::now().time_since_epoch()).count();
     if (verifyPackage) {
       TestLog("Player sample " + std::to_string(int(position * 1000)) + " ms, " +
               std::to_string(frames) + " frames" + (softwareRenderer ? " (WARP)" : " (hardware)"));
     }
-    send({{"id", id}, {"position", position * 1000}, {"duration", Number("duration") * 1000},
+    send({{"id", id}, {"sampledAt", sampledAt}, {"position", position * 1000}, {"duration", Number("duration") * 1000},
           {"canSeek", loaded && Flag("seekable")}, {"playing", !paused && loaded},
           {"buffering", buffering}, {"frames", frames}, {"width", width}, {"height", height},
           {"videoCodec", Text("video-format")}, {"audioCodec", Text("audio-codec-name")},

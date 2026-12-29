@@ -4,14 +4,16 @@ import { useDanmakuSettings } from '@/lib/contexts/DanmakuSettingsContext';
 import { useDanmakuSources } from '@/lib/contexts/DanmakuSourcesContext';
 import { DANDAN_COMMENT_MODE } from '@/services/dandanplay';
 import { getDanmakuByItem, resolveDanmakuSelection } from '@/services/danmaku';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Text, View } from 'react-native';
 
-export function useDanmaku(item, currentTime, state, viewport) {
+import { reportedMediaTime, scrollTiming } from './danmakuTiming';
+
+export function useDanmaku(item, currentTime, state, viewport, initialData) {
   const { settings, setSettings } = useDanmakuSettings();
   const { sources, sourceSettings } = useDanmakuSources();
   const layer = useRef(null);
-  const [data, setData] = useState();
+  const [data, setData] = useState(initialData);
   const [selection, setSelection] = useState(sourceSettings.mode);
   const job = useRef(null);
   const loadedFor = useRef(null);
@@ -41,11 +43,12 @@ export function useDanmaku(item, currentTime, state, viewport) {
   }, []);
   useEffect(() => {
     if (state.buffering) return;
+    const time = reportedMediaTime(state.position, state.sampledAt, state.playing, state.rate);
     if (pendingSeek.current) {
       pendingSeek.current = false;
-      layer.current?.completeSeek(state.position, state.position);
-    } else layer.current?.syncPlaybackTime(state.position);
-  }, [state.position, state.buffering, state.playing]);
+      layer.current?.completeSeek(time, time);
+    } else layer.current?.syncPlaybackTime(time);
+  }, [state.position, state.sampledAt, state.buffering, state.playing, state.rate]);
   const margin = Math.max(
     state.fullScreen ? 0 : 32,
     state.width && state.height
@@ -78,6 +81,7 @@ export function useDanmaku(item, currentTime, state, viewport) {
         >
           <DanmakuLayer
             viewport={bounds}
+            compensateLateStart
             {...settings}
             ref={layer}
             comments={comments.comments}
@@ -91,62 +95,95 @@ export function useDanmaku(item, currentTime, state, viewport) {
   };
 }
 
-// RNW doesn't implement the mobile stroke-text view. Keep NekoFin's scheduler,
-// collision avoidance and trajectory, animating only the Windows glyph run.
-export function Bullet({ width, data, fontSize, fontWeight, isPlaying, playbackRate }) {
+// Fabric on Windows has no stroke-text view. Composite the outline and fill
+// together so a bullet still uses just one native transform animation.
+const outlineOffsets = [
+  { left: -1, top: 0 },
+  { left: 1, top: 0 },
+  { left: 0, top: -1 },
+  { left: 0, top: 1 },
+];
+
+export function Bullet({ width, data, fontSize, fontWeight, outline, isPlaying, playbackRate }) {
   const scroll =
     data.mode === DANDAN_COMMENT_MODE.Scroll || data.mode === DANDAN_COMMENT_MODE.ScrollBottom;
-  const from = Math.min(1, (data.startOffsetMs || 0) / data.durationMs);
-  const progress = useRef(new Animated.Value(from)).current;
-  const elapsed = useRef(from);
-  useEffect(() => {
-    if (!scroll || !isPlaying) return;
-    const animation = Animated.timing(progress, {
-      toValue: 1,
-      duration: Math.max(1, ((1 - elapsed.current) * data.mediaDurationMs) / playbackRate),
-      easing: Easing.linear,
-      useNativeDriver: false,
-    });
-    animation.start();
-    return () =>
-      progress.stopAnimation((value) => {
-        elapsed.current = value;
-      });
-  }, [progress, scroll, data.mediaDurationMs, isPlaying, playbackRate]);
-  const path = calculateDanmakuScrollTrajectory({
+  const { startX, endX } = calculateDanmakuScrollTrajectory({
     mode: data.mode,
     progress: 0,
     textWidth: data.textWidth,
     width,
   });
-  const translateX = progress.interpolate({
-    inputRange: [0, 1],
-    outputRange: [path.left, path.endX],
-  });
+  const translateX = useRef(new Animated.Value(startX)).current;
+  const elapsed = useRef(null);
+  useLayoutEffect(() => {
+    if (!scroll) return;
+    const now = performance.now();
+    if (elapsed.current == null) {
+      const mountDelay = Math.max(0, now - (data.createdAt ?? now));
+      elapsed.current =
+        ((data.startOffsetMs + mountDelay) * data.mediaDurationMs) / data.durationMs;
+    }
+    const { progress, remainingMs } = scrollTiming(
+      data.mediaDurationMs,
+      elapsed.current,
+      playbackRate,
+    );
+    translateX.setValue(startX + (endX - startX) * progress);
+    if (!isPlaying || remainingMs <= 0) return;
+    const animation = Animated.timing(translateX, {
+      toValue: endX,
+      duration: Math.max(1, remainingMs),
+      easing: Easing.linear,
+      isInteraction: false,
+      useNativeDriver: true,
+    });
+    animation.start();
+    return () => {
+      elapsed.current += (performance.now() - now) * playbackRate;
+      animation.stop();
+    };
+  }, [
+    scroll,
+    data.createdAt,
+    data.durationMs,
+    data.mediaDurationMs,
+    data.startOffsetMs,
+    startX,
+    endX,
+    translateX,
+    isPlaying,
+    playbackRate,
+  ]);
+  const style = {
+    fontFamily: 'Microsoft YaHei UI',
+    fontSize,
+    fontWeight,
+    lineHeight: fontSize + 8,
+    textAlign: scroll ? 'left' : 'center',
+    width: '100%',
+  };
   return (
     <Animated.View
       style={{
         position: 'absolute',
         top: data.top,
         left: 0,
-        width: scroll ? Math.max(width, data.textWidth) : width,
+        width: scroll ? Math.ceil(data.textWidth + fontSize * 2) : width,
         transform: scroll ? [{ translateX }] : [],
       }}
     >
-      <Text
-        numberOfLines={1}
-        style={{
-          fontFamily: 'Microsoft YaHei UI',
-          fontSize,
-          fontWeight,
-          lineHeight: fontSize + 8,
-          textAlign: scroll ? 'left' : 'center',
-          color: data.colorHex,
-          textShadowColor: '#000',
-          textShadowRadius: 2,
-          textShadowOffset: { width: 1, height: 1 },
-        }}
-      >
+      {outline &&
+        outlineOffsets.map((offset, index) => (
+          <Text
+            key={index}
+            accessible={false}
+            numberOfLines={1}
+            style={[style, { position: 'absolute', color: '#000' }, offset]}
+          >
+            {data.text}
+          </Text>
+        ))}
+      <Text numberOfLines={1} style={[style, { color: data.colorHex }]}>
         {data.text}
       </Text>
     </Animated.View>

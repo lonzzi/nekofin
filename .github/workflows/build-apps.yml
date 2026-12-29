@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       platform:
-        description: 'Platform to build (android/ios/both)'
+        description: 'Platform to build (both builds Android and iOS)'
         required: true
         default: 'both'
         type: choice
@@ -12,6 +12,7 @@ on:
           - android
           - ios
           - both
+          - windows
       android_profile:
         description: 'Android build profile (development/preview/production)'
         required: false
@@ -340,10 +341,10 @@ jobs:
 
   windows:
     name: Windows x64
-    if: inputs.desktop_version != ''
+    if: inputs.desktop_version != '' || inputs.platform == 'windows'
     env:
       HUSKY: '0'
-      VERSION: ${{ inputs.desktop_version }}
+      VERSION: ${{ inputs.desktop_version || format('0.0.0-dev.{0}', github.run_number) }}
     runs-on: windows-2025
     timeout-minutes: 50
     steps:

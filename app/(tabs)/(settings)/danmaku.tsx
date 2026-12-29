@@ -113,6 +113,11 @@ export default function DanmakuSettingsScreen() {
             value={isDanmakuBold(settings.fontWeight)}
             onValueChange={(enabled) => updateSetting('fontWeight', enabled ? '700' : '400')}
           />
+          <NativeSettingsSwitch
+            title={<SettingsTitle>{tr('danmaku.outline')}</SettingsTitle>}
+            value={settings.outline}
+            onValueChange={(enabled) => updateSetting('outline', enabled)}
+          />
           <NativeSettingsSlider
             title={<SettingsTitle>{tr('danmaku.displayArea')}</SettingsTitle>}
             value={settings.heightRatio}

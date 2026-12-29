@@ -97,6 +97,7 @@
   "danmaku.apiSaved": "弹幕 API 已保存",
   "danmaku.apiUrl": "API 地址",
   "danmaku.apiUrlProtocolRequired": "API 地址需要使用 http 或 https",
+  "danmaku.outline": "文字描边",
   "danmaku.bold": "字体加粗",
   "danmaku.appearance": "显示效果",
   "danmaku.automaticMatching": "自动匹配",

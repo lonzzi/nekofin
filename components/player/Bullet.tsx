@@ -22,6 +22,7 @@ export function Bullet({
   fontSize,
   fontFamily,
   fontWeight,
+  outline,
   isPlaying,
   playbackRate,
 }: {
@@ -30,6 +31,7 @@ export function Bullet({
   fontSize: number;
   fontFamily: string;
   fontWeight: TextStyle['fontWeight'];
+  outline: boolean;
   isPlaying: boolean;
   playbackRate: number;
 }) {
@@ -164,7 +166,7 @@ export function Bullet({
         text={data.text}
         color={data.colorHex}
         strokeColor={STROKE_COLOR}
-        strokeWidth={STROKE_WIDTH}
+        strokeWidth={outline ? STROKE_WIDTH : 0}
         fontSize={fontSize}
         fontWeight={fontWeight}
         fontFamily={fontFamily}

@@ -44,6 +44,15 @@ const baseOptions = {
 };
 
 describe('danmaku settings persistence', () => {
+  it('keeps outline and weight independent, with the existing outline enabled by default', () => {
+    expect(parseDanmakuSettings().outline).toBe(true);
+    expect(parseDanmakuSettings('{"outline":"false"}').outline).toBe(true);
+    expect(parseDanmakuSettings('{"outline":false,"fontWeight":"700"}')).toMatchObject({
+      outline: false,
+      fontWeight: '700',
+    });
+  });
+
   it('defaults to bold and preserves a regular or bold selection across reloads', () => {
     expect(isDanmakuBold(parseDanmakuSettings().fontWeight)).toBe(true);
     expect(isDanmakuBold(parseDanmakuSettings('{"fontSize":18}').fontWeight)).toBe(true);

@@ -214,7 +214,8 @@ function Host() {
       const account = await testServer?.take();
       if (account?.verifyPackage) {
         setChecking(false);
-        await launch({ title: 'NekoFin', probe: true });
+        const { sampleComments } = require('../tests/danmaku.live');
+        await launch({ title: 'NekoFin', probe: true, sampleComments });
         return;
       }
       if (!account?.screens && !account?.probe && !account?.preview) {

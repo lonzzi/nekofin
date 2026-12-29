@@ -97,6 +97,7 @@
   "danmaku.apiSaved": "Comment API saved",
   "danmaku.apiUrl": "API URL",
   "danmaku.apiUrlProtocolRequired": "The API URL must use HTTP or HTTPS",
+  "danmaku.outline": "Text outline",
   "danmaku.bold": "Bold text",
   "danmaku.appearance": "Appearance",
   "danmaku.automaticMatching": "Automatic matching",
