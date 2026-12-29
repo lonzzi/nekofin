@@ -4,9 +4,15 @@ param(
     [ValidatePattern('^\d+\.\d+\.\d+(-[a-zA-Z0-9.-]+)?$')]
     [string]$Version,
     [string]$Output = "$PSScriptRoot\..\dist",
-    [switch]$Verify
+    [switch]$Verify,
+    [switch]$VerifyInput
 )
 $ErrorActionPreference = 'Stop'
+
+if ($VerifyInput) {
+    $Verify = $true
+    . "$PSScriptRoot/tests/player-input.ps1"
+}
 
 function Test-Playback([string]$Directory, [string]$WorkingDirectory) {
     $start = [Diagnostics.ProcessStartInfo]::new("$Directory\Nekofin.exe", '--verify-package')
@@ -16,7 +22,8 @@ function Test-Playback([string]$Directory, [string]$WorkingDirectory) {
     $app = [Diagnostics.Process]::Start($start)
     try {
         $deadline = [DateTime]::UtcNow.AddSeconds(45)
-        $played = $closed = $false
+        $played = $closed = $keysSent = $false
+        $commands = @()
         do {
             $line = $app.StandardOutput.ReadLineAsync()
             $remaining = $deadline - [DateTime]::UtcNow
@@ -24,12 +31,25 @@ function Test-Playback([string]$Directory, [string]$WorkingDirectory) {
             $message = $line.Result
             if ($null -eq $message) { throw 'App exited before playback verification' }
             Write-Host $message
+            if ($VerifyInput) {
+                if (!$keysSent -and $message -match '^Player sample (\d+) ms' -and [int]$Matches[1] -ge 350) {
+                    $keysSent = $true
+                    Test-PlayerKeys -ProcessId $app.Id
+                }
+                if ($message -match '^Player control (pause|play|fullscreen)$') { $commands += $Matches[1] }
+            }
             switch ($message) {
                 'Test failed' { throw 'Playback failed' }
                 'Playback verified' { $played = $true }
                 'Embedded player closed' { $closed = $true }
             }
         } until ($played -and $closed)
+        if ($VerifyInput) {
+            if (($commands -join ',') -ne 'pause,fullscreen,fullscreen,play') {
+                throw "Unexpected player commands: $commands"
+            }
+            Write-Host 'Verified keyboard pause, fullscreen, exit fullscreen and resume.'
+        }
         $app.Refresh()
         if (!$app.MainWindowHandle -or !$app.Responding) { throw 'Main window did not respond after playback' }
     } finally {

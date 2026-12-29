@@ -365,12 +365,14 @@ jobs:
           npm --prefix desktop run build
       - name: Package and verify Setup and Portable
         shell: pwsh
+        env:
+          VERIFY_INPUT: ${{ inputs.platform == 'windows' }}
         run: |
           if (!(Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
             choco install innosetup --version=6.4.3 --yes --no-progress
             if ($LASTEXITCODE) { throw 'Cannot install Inno Setup' }
           }
-          ./desktop/package.ps1 -Version $env:VERSION -Verify
+          ./desktop/package.ps1 -Version $env:VERSION -Verify -VerifyInput:($env:VERIFY_INPUT -eq 'true')
       - uses: actions/upload-artifact@v4
         with:
           name: windows-x64
